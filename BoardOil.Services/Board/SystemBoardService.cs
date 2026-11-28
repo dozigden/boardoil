@@ -8,6 +8,7 @@ using BoardOil.Contracts.Common;
 using BoardOil.Contracts.Jobs;
 using BoardOil.Data.Abstractions.Board;
 using BoardOil.Data.Abstractions.Entities;
+using BoardOil.Data.Abstractions.Image;
 using BoardOil.Data.Abstractions.Users;
 using BoardOil.Services.Jobs;
 
@@ -16,6 +17,7 @@ namespace BoardOil.Services.Board;
 public sealed class SystemBoardService(
     IBoardRepository boardRepository,
     IBoardMemberRepository boardMemberRepository,
+    IImageRepository imageRepository,
     IUserRepository userRepository,
     IJobService jobs,
     IDbContextScopeFactory scopeFactory) : ISystemBoardService
@@ -88,7 +90,7 @@ public sealed class SystemBoardService(
         }
 
         var members = await boardMemberRepository.GetMembersInBoardAsync(boardId);
-        return members.Select(x => x.ToDto()).ToList();
+        return ApiResults.Ok(await members.ToDtosWithProfileImagesAsync(imageRepository));
     }
 
     public async Task<ApiResult<BoardMemberDto>> AddMemberAsync(int boardId, AddBoardMemberRequest request)
@@ -133,7 +135,7 @@ public sealed class SystemBoardService(
             return ApiErrors.InternalError("Created board membership could not be reloaded.");
         }
 
-        return ApiResults.Created(createdMembership.ToDto());
+        return ApiResults.Created(await createdMembership.ToDtoWithProfileImageAsync(imageRepository));
     }
 
     public async Task<ApiResult<BoardMemberDto>> UpdateMemberRoleAsync(int boardId, int userId, UpdateBoardMemberRoleRequest request)
@@ -171,7 +173,7 @@ public sealed class SystemBoardService(
             await scope.SaveChangesAsync();
         }
 
-        return existingMembership.ToDto();
+        return await existingMembership.ToDtoWithProfileImageAsync(imageRepository);
     }
 
     public async Task<ApiResult> RemoveMemberAsync(int boardId, int userId)

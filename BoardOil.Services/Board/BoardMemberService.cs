@@ -51,10 +51,7 @@ public sealed class BoardMemberService(
             members = members.Where(member => member.User.IsActive).ToArray();
         }
 
-        var memberUserIds = members.Select(x => x.UserId).Distinct().ToArray();
-        var userImages = await imageRepository.GetLatestForEntitiesAsync(ImageEntityType.UserProfile, memberUserIds);
-        var imageLookup = userImages.ToDictionary(x => x.EntityId, x => x.RelativePath);
-        return members.Select(x => x.ToDto(imageLookup)).ToList();
+        return ApiResults.Ok(await members.ToDtosWithProfileImagesAsync(imageRepository));
     }
 
     public async Task<ApiResult<BoardMemberDto>> AddMemberAsync(int boardId, AddBoardMemberRequest request, int actorUserId)
@@ -105,8 +102,7 @@ public sealed class BoardMemberService(
             return ApiErrors.InternalError("Created board membership could not be reloaded.");
         }
 
-        var image = await imageRepository.GetLatestForEntityAsync(ImageEntityType.UserProfile, createdMembership.UserId);
-        return ApiResults.Created(createdMembership.ToDto(image?.RelativePath));
+        return ApiResults.Created(await createdMembership.ToDtoWithProfileImageAsync(imageRepository));
     }
 
     public async Task<ApiResult<BoardMemberDto>> UpdateMemberRoleAsync(int boardId, int userId, UpdateBoardMemberRoleRequest request, int actorUserId)
@@ -150,8 +146,7 @@ public sealed class BoardMemberService(
             await scope.SaveChangesAsync();
         }
 
-        var image = await imageRepository.GetLatestForEntityAsync(ImageEntityType.UserProfile, existingMembership.UserId);
-        return existingMembership.ToDto(image?.RelativePath);
+        return await existingMembership.ToDtoWithProfileImageAsync(imageRepository);
     }
 
     public async Task<ApiResult> RemoveMemberAsync(int boardId, int userId, int actorUserId)
@@ -210,13 +205,25 @@ public sealed class BoardMemberService(
 
 internal static class BoardMemberMappingExtensions
 {
-    public static BoardMemberDto ToDto(this EntityBoardMember member) =>
-        ToDto(member, profileImageRelativePath: null);
+    public static async Task<IReadOnlyList<BoardMemberDto>> ToDtosWithProfileImagesAsync(
+        this IReadOnlyList<EntityBoardMember> members,
+        IImageRepository imageRepository)
+    {
+        var userIds = members.Select(member => member.UserId).Distinct().ToArray();
+        var images = await imageRepository.GetLatestForEntitiesAsync(ImageEntityType.UserProfile, userIds);
+        var imagePaths = images.ToDictionary(image => image.EntityId, image => image.RelativePath);
+        return members.Select(member => ToDto(member, imagePaths.GetValueOrDefault(member.UserId))).ToList();
+    }
 
-    public static BoardMemberDto ToDto(this EntityBoardMember member, IReadOnlyDictionary<int, string> imageLookup) =>
-        ToDto(member, imageLookup.GetValueOrDefault(member.UserId));
+    public static async Task<BoardMemberDto> ToDtoWithProfileImageAsync(
+        this EntityBoardMember member,
+        IImageRepository imageRepository)
+    {
+        var image = await imageRepository.GetLatestForEntityAsync(ImageEntityType.UserProfile, member.UserId);
+        return ToDto(member, image?.RelativePath);
+    }
 
-    public static BoardMemberDto ToDto(this EntityBoardMember member, string? profileImageRelativePath) =>
+    private static BoardMemberDto ToDto(EntityBoardMember member, string? profileImageRelativePath) =>
         new(
             member.UserId,
             member.User.UserName,

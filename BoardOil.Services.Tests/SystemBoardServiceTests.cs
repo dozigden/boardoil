@@ -81,6 +81,31 @@ public sealed class SystemBoardServiceTests : TestBaseDb
     }
 
     [Fact]
+    public async Task GetMembersAsync_ShouldIncludeProfileImagesWhenAvailable()
+    {
+        // Arrange
+        var (boardId, ownerUserId) = await CreateForeignBoardAsync("Profile Images Board");
+        var memberUserId = await CreateUserAsync("member", UserRole.Standard);
+        DbContextForArrange.BoardMembers.Add(new EntityBoardMember
+        {
+            BoardId = boardId,
+            UserId = memberUserId,
+            Role = BoardMemberRole.Contributor,
+        });
+        var imagePath = await AddProfileImageAsync(ownerUserId);
+        var service = CreateService();
+
+        // Act
+        var result = await service.GetMembersAsync(boardId);
+
+        // Assert
+        Assert.True(result.Success);
+        Assert.NotNull(result.Data);
+        Assert.Equal(imagePath, Assert.Single(result.Data, member => member.UserId == ownerUserId).ProfileImageRelativePath);
+        Assert.Null(Assert.Single(result.Data, member => member.UserId == memberUserId).ProfileImageRelativePath);
+    }
+
+    [Fact]
     public async Task RestoreBoardAsync_WhenAlreadyActive_ShouldReturnBoardWithoutChangingTimestamps()
     {
         var board = CreateBoard().Build();
@@ -111,6 +136,7 @@ public sealed class SystemBoardServiceTests : TestBaseDb
         // Arrange
         var (boardId, _) = await CreateForeignBoardAsync("Backstop Board");
         var targetUserId = await CreateUserAsync("member-target", UserRole.Standard);
+        var imagePath = await AddProfileImageAsync(targetUserId);
         var service = CreateService();
 
         // Act
@@ -122,6 +148,32 @@ public sealed class SystemBoardServiceTests : TestBaseDb
         Assert.Equal(201, result.StatusCode);
         Assert.Equal(targetUserId, result.Data!.UserId);
         Assert.Equal("Contributor", result.Data.Role);
+        Assert.Equal(imagePath, result.Data.ProfileImageRelativePath);
+    }
+
+    [Fact]
+    public async Task UpdateMemberRoleAsync_ShouldIncludeProfileImage()
+    {
+        // Arrange
+        var (boardId, _) = await CreateForeignBoardAsync("Member Role Board");
+        var memberUserId = await CreateUserAsync("member", UserRole.Standard);
+        DbContextForArrange.BoardMembers.Add(new EntityBoardMember
+        {
+            BoardId = boardId,
+            UserId = memberUserId,
+            Role = BoardMemberRole.Contributor,
+        });
+        var imagePath = await AddProfileImageAsync(memberUserId);
+        var service = CreateService();
+
+        // Act
+        var result = await service.UpdateMemberRoleAsync(boardId, memberUserId, new UpdateBoardMemberRoleRequest("Owner"));
+
+        // Assert
+        Assert.True(result.Success);
+        Assert.NotNull(result.Data);
+        Assert.Equal("Owner", result.Data.Role);
+        Assert.Equal(imagePath, result.Data.ProfileImageRelativePath);
     }
 
     [Fact]
@@ -163,6 +215,24 @@ public sealed class SystemBoardServiceTests : TestBaseDb
     private ISystemBoardService CreateService()
     {
         return ResolveService<ISystemBoardService>();
+    }
+
+    private async Task<string> AddProfileImageAsync(int userId)
+    {
+        var image = new EntityImage
+        {
+            EntityType = ImageEntityType.UserProfile,
+            EntityId = userId,
+            OriginalFileName = "avatar.png",
+            ContentType = "image/png",
+            RelativePath = $"userprofile/{userId}/avatar.png",
+            ByteLength = 1024,
+            Width = 256,
+            Height = 256,
+        };
+        DbContextForArrange.Images.Add(image);
+        await DbContextForArrange.SaveChangesAsync();
+        return image.RelativePath;
     }
 
     private async Task<int> CreateUserAsync(string userNamePrefix, UserRole role, bool isActive = true)
