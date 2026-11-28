@@ -1,6 +1,6 @@
-import type { BuildInfo } from '../../shared/api/versionApi';
+import type { BuildInfo } from '../api/versionApi';
 
-export type AboutSummaryItem = {
+type BuildSummaryItem = {
   label: string;
   buildInfo: BuildInfo;
 };
@@ -16,11 +16,11 @@ export function areBuildMetadataInSync(frontendBuildInfo: BuildInfo, backendBuil
     && normalise(frontendBuildInfo.commit) === normalise(backendBuildInfo.commit);
 }
 
-export function getAboutSummaryItems(
+export function getBuildSummaryItems(
   frontendBuildInfo: BuildInfo,
   backendBuildInfo: BuildInfo | null,
   buildMetadataInSync: boolean | null
-): AboutSummaryItem[] {
+): BuildSummaryItem[] {
   if (buildMetadataInSync === false && backendBuildInfo) {
     return [
       { label: 'Frontend', buildInfo: frontendBuildInfo },
@@ -39,7 +39,7 @@ export function formatBuildInfo(buildInfo: BuildInfo) {
   return `${buildInfo.version} (${buildInfo.channel}/${buildInfo.build}) ${formatCommit(buildInfo.commit)}`;
 }
 
-export function formatCommit(commit: string) {
+function formatCommit(commit: string) {
   const trimmed = commit.trim();
   if (!trimmed || trimmed === 'unknown') {
     return 'unknown';

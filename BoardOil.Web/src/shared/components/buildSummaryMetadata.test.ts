@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { BuildInfo } from '../../shared/api/versionApi';
-import { areBuildMetadataInSync, formatBuildInfo, getAboutSummaryItems } from './aboutDialogMetadata';
+import type { BuildInfo } from '../api/versionApi';
+import { areBuildMetadataInSync, formatBuildInfo, getBuildSummaryItems } from './buildSummaryMetadata';
 
 function createBuildInfo(overrides?: Partial<BuildInfo>): BuildInfo {
   return {
@@ -12,7 +12,7 @@ function createBuildInfo(overrides?: Partial<BuildInfo>): BuildInfo {
   };
 }
 
-describe('aboutDialogMetadata', () => {
+describe('buildSummaryMetadata', () => {
   it('returns null sync state when backend metadata is unavailable', () => {
     const frontend = createBuildInfo();
 
@@ -26,9 +26,9 @@ describe('aboutDialogMetadata', () => {
     expect(areBuildMetadataInSync(frontend, backend)).toBe(true);
   });
 
-  it('detects mismatch when a build metadata field differs', () => {
-    const frontend = createBuildInfo({ commit: '1111111111111111' });
-    const backend = createBuildInfo({ commit: '2222222222222222' });
+  it('detects a commit mismatch even when the displayed prefixes match', () => {
+    const frontend = createBuildInfo({ commit: 'abcdef0123451111' });
+    const backend = createBuildInfo({ commit: 'abcdef0123452222' });
 
     expect(areBuildMetadataInSync(frontend, backend)).toBe(false);
   });
@@ -36,7 +36,7 @@ describe('aboutDialogMetadata', () => {
   it('shows frontend-only summary when backend metadata is unavailable', () => {
     const frontend = createBuildInfo();
 
-    expect(getAboutSummaryItems(frontend, null, null)).toEqual([
+    expect(getBuildSummaryItems(frontend, null, null)).toEqual([
       { label: 'Frontend', buildInfo: frontend }
     ]);
   });
@@ -45,7 +45,7 @@ describe('aboutDialogMetadata', () => {
     const frontend = createBuildInfo();
     const backend = createBuildInfo();
 
-    expect(getAboutSummaryItems(frontend, backend, true)).toEqual([
+    expect(getBuildSummaryItems(frontend, backend, true)).toEqual([
       { label: 'Runtime', buildInfo: backend }
     ]);
   });
@@ -54,7 +54,7 @@ describe('aboutDialogMetadata', () => {
     const frontend = createBuildInfo({ commit: '1111111111111111' });
     const backend = createBuildInfo({ commit: '2222222222222222' });
 
-    expect(getAboutSummaryItems(frontend, backend, false)).toEqual([
+    expect(getBuildSummaryItems(frontend, backend, false)).toEqual([
       { label: 'Frontend', buildInfo: frontend },
       { label: 'Backend', buildInfo: backend }
     ]);
