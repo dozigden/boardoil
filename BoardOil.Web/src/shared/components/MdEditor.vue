@@ -179,7 +179,7 @@ const plainFailedUploads = computed(() => imageUploadTasks.value.filter(task =>
   task.mode === 'plain' && task.status !== 'uploading'));
 
 const tiptapEditor = useEditor({
-  content: '',
+  get content() { return normalisedModelValue.value; },
   contentType: 'markdown',
   extensions: [
     StarterKit.configure({
@@ -1235,18 +1235,6 @@ watch(
       syncPlainTextAreaHeight(plainTextAreaRef.value);
     });
   }
-);
-
-watch(
-  tiptapEditor,
-  editor => {
-    if (!editor) {
-      return;
-    }
-
-    setEditorContent(normalisedModelValue.value);
-  },
-  { immediate: true }
 );
 
 watch(

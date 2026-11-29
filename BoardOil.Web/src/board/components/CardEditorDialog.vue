@@ -88,6 +88,7 @@
           />
           <div class="card-editor-description-field">
             <MdEditor
+              :key="`${cardDraftBoardId}:${cardDraftId}:${isDuplicatingCard}`"
               ref="descriptionEditorRef"
               :model-value="cardDraft.description"
               aria-label="Card description"
