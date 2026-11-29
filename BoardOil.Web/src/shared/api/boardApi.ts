@@ -217,10 +217,9 @@ function createHttpBoardApi() {
   }
 
   async function uploadAttachment(boardId: number, cardId: number, file: File, progress: (percent: number) => void,
-    signal: AbortSignal, thumbnail?: Blob | null): Promise<Result<CardAttachment, AppError>> {
+    signal: AbortSignal): Promise<Result<CardAttachment, AppError>> {
     const form = new FormData();
     form.append('file', file);
-    if (thumbnail) { form.append('thumbnail', thumbnail, 'thumbnail.png'); }
     return uploadFormData<CardAttachment>(`/api/boards/${boardId}/cards/${cardId}/attachments`, form, progress, signal);
   }
 

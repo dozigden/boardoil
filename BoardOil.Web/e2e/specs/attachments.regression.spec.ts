@@ -4,6 +4,7 @@ import { AttachmentPanel } from '../ui/AttachmentPanel';
 import { ArchivedCardsPage } from '../ui/ArchivedCardsPage';
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+const widePng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAJxEAAAABCAAAAACyd4DpAAAAIElEQVR4nO3BAQkAAAACoOY3ux+hpgAAAAAAAAAAAPBgzzTCNbqKxa4AAAAASUVORK5CYII=', 'base64');
 
 test.describe('attachment saving tooltip', () => {
   test.use({ hasTouch: true });
@@ -195,17 +196,24 @@ test('a lost upload response reconciles the saved file without offering a confli
   expect(uploadRequests).toBe(1);
 });
 
-test('a browser image upload includes and displays its thumbnail', async ({ api, authenticatedPage: page }) => {
+test('a wide image upload generates its thumbnail from the checked original', async ({ api, authenticatedPage: page }) => {
   const board = await api.createBoard('Regression uploaded thumbnail');
-  await api.createCard(board, 'Todo', 'Card');
+  const card = await api.createCard(board, 'Todo', 'Card');
   const boardPage = new BoardPage(page);
   const panel = new AttachmentPanel(page);
   await boardPage.open(board.id);
   await boardPage.openCard('Todo', 'Card');
 
-  await panel.upload('new-image.png', png, 'image/png');
+  const fileName = 'new-image.png';
+  const checkedImage = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === `/api/boards/${board.id}/cards/${card.id}/attachments/image-content`
+      && url.searchParams.get('fileName') === fileName;
+  });
+  await panel.upload(fileName, widePng, 'image/png');
 
-  await expect(panel.thumbnail('new-image.png')).toBeVisible();
+  expect((await checkedImage).ok()).toBe(true);
+  await expect(panel.thumbnail(fileName)).toBeVisible();
 });
 
 test('an image uploaded without a thumbnail is backfilled only once', async ({ api, authenticatedPage: page }) => {

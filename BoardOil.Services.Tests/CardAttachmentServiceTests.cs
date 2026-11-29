@@ -607,27 +607,57 @@ public sealed class CardAttachmentServiceTests : TestBaseDb, IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(10_001, 1, 20_000_000, 10_000)]
-    [InlineData(5_000, 5_000, 20_000_000, 10_000)]
-    public async Task ViewImage_WhenDimensionsExceedConfiguredLimits_ShouldReject(
-        int width, int height, long maxPixelCount, int maxEdgeLength)
+    [InlineData(10_001, 1)]
+    [InlineData(5_000, 4_000)]
+    public async Task ViewImage_WhenWithinMegapixelLimit_ShouldServeOriginal(int width, int height)
     {
         var board = CreateBoard().AddColumn("Todo").AddCard("Card").Build();
         var card = board.GetCard("Card");
         var service = ResolveService<ICardAttachmentService>();
         Assert.True((await service.UploadAsync(board.BoardId, card.BoardCardId, ActorUserId,
-            "large.png", null, new MemoryStream(Png(width, height)))).Success);
-        var constrained = ActivatorUtilities.CreateInstance<CardAttachmentService>(ResolveService<IServiceProvider>(),
-            new AttachmentStorageOptions
-            {
-                RootPath = _root,
-                MaxImagePixelCount = maxPixelCount,
-                MaxImageEdgeLength = maxEdgeLength
-            });
+            "wide.png", null, new MemoryStream(Png(width, height)))).Success);
 
-        var result = await constrained.ViewImageAsync(board.BoardId, card.BoardCardId, false, "large.png", ActorUserId);
+        var result = await service.ViewImageAsync(board.BoardId, card.BoardCardId, false, "wide.png", ActorUserId);
+
+        Assert.True(result.Success, result.Message);
+        await using var content = result.Data!.Content;
+        Assert.Equal(width, result.Data.Width);
+        Assert.Equal(height, result.Data.Height);
+    }
+
+    [Fact]
+    public async Task ViewImage_WhenOverMegapixelLimit_ShouldRejectInlineImage()
+    {
+        var board = CreateBoard().AddColumn("Todo").AddCard("Card").Build();
+        var card = board.GetCard("Card");
+        var service = ResolveService<ICardAttachmentService>();
+        Assert.True((await service.UploadAsync(board.BoardId, card.BoardCardId, ActorUserId,
+            "large.png", "image/png", new MemoryStream(Png(5_000, 4_001)))).Success);
+
+        var result = await service.ViewImageAsync(board.BoardId, card.BoardCardId, false, "large.png", ActorUserId);
 
         Assert.Equal(422, result.StatusCode);
+        Assert.Contains("20 megapixels", result.Message);
+        Assert.Null(result.Data);
+    }
+
+    [Fact]
+    public async Task Download_WhenImageExceedsMegapixelLimit_ShouldServeOriginalWithoutThumbnail()
+    {
+        var board = CreateBoard().AddColumn("Todo").AddCard("Card").Build();
+        var card = board.GetCard("Card");
+        var service = ResolveService<ICardAttachmentService>();
+        var image = Png(5_000, 4_001);
+        var uploaded = await service.UploadAsync(board.BoardId, card.BoardCardId, ActorUserId,
+            "large.png", "image/png", new MemoryStream(image), new MemoryStream(Png(2, 2)), "image/png");
+        Assert.True(uploaded.Success, uploaded.Message);
+        Assert.False(uploaded.Data!.HasThumbnail);
+
+        var result = await service.DownloadAsync(board.BoardId, uploaded.Data.Id, ActorUserId);
+
+        Assert.True(result.Success, result.Message);
+        await using var content = result.Data!.Content;
+        Assert.Equal(image, await ReadAllAsync(content));
     }
 
     [Fact]

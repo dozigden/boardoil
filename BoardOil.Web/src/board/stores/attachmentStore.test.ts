@@ -4,7 +4,6 @@ import { useAttachmentStore } from './attachmentStore';
 import { err, ok } from '../../shared/types/result';
 import type { CardAttachment } from '../../shared/types/attachmentTypes';
 import { useCardAttachmentThumbnailStore } from './cardAttachmentThumbnailStore';
-import * as attachmentThumbnails from '../utils/attachmentThumbnails';
 
 const api = { supportsAttachments: true, supportsAttachmentMutations: true, getAttachments: vi.fn(), getCardThumbnails: vi.fn(), uploadAttachment: vi.fn(), deleteAttachment: vi.fn(), downloadAttachment: vi.fn() };
 vi.mock('../../shared/api/boardApi', () => ({ createBoardApi: () => api }));
@@ -109,7 +108,6 @@ describe('attachments', () => {
     await thumbnailStore.loadBoard(1, true);
     await store.open(1, 1);
     const image = { ...attachment, originalFileName: 'image.png', contentType: 'image/png' };
-    vi.stubGlobal('createImageBitmap', vi.fn().mockRejectedValue(new Error('Decode failed')));
     api.uploadAttachment.mockResolvedValue(ok(image));
     api.getAttachments.mockResolvedValue(listing([image]));
 
@@ -203,50 +201,6 @@ describe('attachments', () => {
     expect(await second).toEqual([secondAttachment]);
     expect(store.items).toEqual([attachment, secondAttachment]);
     expect(store.activeUploads).toEqual([]);
-    expect(store.busy).toBe(false);
-  });
-
-  it.each(['cancel', 'clear'] as const)('stops uploads safely during thumbnail generation on %s', async action => {
-    const thumbnail = deferred<Blob>();
-    vi.spyOn(attachmentThumbnails, 'createAttachmentThumbnail').mockReturnValueOnce(thumbnail.promise);
-    const store = useAttachmentStore();
-    await store.open(1, 1);
-    const uploading = store.upload([new File(['x'], 'image.png')]);
-
-    store[action]();
-    thumbnail.resolve(new Blob(['thumbnail']));
-
-    expect(await uploading).toEqual([]);
-    expect(api.uploadAttachment).not.toHaveBeenCalled();
-    expect(store.activeUploads).toEqual([]);
-    expect(store.busy).toBe(false);
-  });
-
-  it('keeps a new upload active when cancelled thumbnail generation finishes', async () => {
-    const thumbnail = deferred<Blob>();
-    const newResponse = deferred<ReturnType<typeof ok<CardAttachment>>>();
-    vi.spyOn(attachmentThumbnails, 'createAttachmentThumbnail').mockReturnValueOnce(thumbnail.promise);
-    api.uploadAttachment.mockReturnValueOnce(newResponse.promise);
-    const store = useAttachmentStore();
-    await store.open(1, 1);
-    const oldProgress = vi.fn();
-    const oldUpload = store.upload([new File(['x'], 'old.png')], oldProgress);
-    store.cancel();
-    const newFile = new File(['y'], 'new.bin');
-    const newUpload = store.upload([newFile]);
-    const newSignal = api.uploadAttachment.mock.calls[0]![4] as AbortSignal;
-
-    thumbnail.resolve(new Blob(['thumbnail']));
-    expect(await oldUpload).toEqual([]);
-    expect(api.uploadAttachment).toHaveBeenCalledTimes(1);
-    expect(api.uploadAttachment.mock.calls[0]![2]).toBe(newFile);
-    expect(store.busy).toBe(true);
-    expect(store.activeUploads).toHaveLength(1);
-    expect(newSignal.aborted).toBe(false);
-    expect(oldProgress).not.toHaveBeenCalled();
-
-    newResponse.resolve(ok(attachment));
-    expect(await newUpload).toEqual([attachment]);
     expect(store.busy).toBe(false);
   });
 
@@ -364,17 +318,19 @@ describe('attachments', () => {
     expect(onProgress).toHaveBeenCalledWith(file, 37);
   });
 
-  it('uploads the original image when browser thumbnail generation fails', async () => {
+  it('uploads the original image without decoding it for a thumbnail', async () => {
     const store = useAttachmentStore();
     await store.open(1, 1);
-    vi.stubGlobal('createImageBitmap', vi.fn().mockRejectedValue(new Error('Decode failed')));
+    const decode = vi.fn();
+    vi.stubGlobal('createImageBitmap', decode);
     api.uploadAttachment.mockResolvedValue(ok({ ...attachment, originalFileName: 'image.png' }));
     const file = new File(['x'], 'image.png', { type: 'image/png' });
 
     const uploaded = await store.upload([file]);
 
     expect(uploaded).toHaveLength(1);
-    expect(api.uploadAttachment).toHaveBeenCalledWith(1, 1, file, expect.any(Function), expect.any(AbortSignal), null);
+    expect(api.uploadAttachment).toHaveBeenCalledWith(1, 1, file, expect.any(Function), expect.any(AbortSignal));
+    expect(decode).not.toHaveBeenCalled();
   });
 
   it('warns about an unconfirmed upload without keeping a failed entry or retrying it', async () => {

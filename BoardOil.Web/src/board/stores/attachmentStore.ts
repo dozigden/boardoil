@@ -3,8 +3,6 @@ import { ref } from 'vue';
 import { createBoardApi } from '../../shared/api/boardApi';
 import type { CardAttachment, CardAttachmentList } from '../../shared/types/attachmentTypes';
 import { formatAttachmentSize } from '../utils/formatAttachmentSize';
-import { createAttachmentThumbnail } from '../utils/attachmentThumbnails';
-import { isSupportedImageFileName } from '../../shared/components/markdownImages';
 import { useCardAttachmentThumbnailStore } from './cardAttachmentThumbnailStore';
 
 type Upload = { file: File; progress: number; status: 'queued' | 'uploading' };
@@ -152,18 +150,12 @@ export const useAttachmentStore = defineStore('attachments', () => {
           const uploadController = new AbortController();
           controller = uploadController;
           item.status = 'uploading';
-          let thumbnail: Blob | null = null;
-          if (isSupportedImageFileName(item.file.name)) {
-            try { thumbnail = await createAttachmentThumbnail(item.file); }
-            catch { /* The original remains uploadable when the browser cannot decode the image. */ }
-          }
-          if (!isCurrentRun()) { return; }
           const result = await api.uploadAttachment(current.boardId, current.cardId, item.file,
             percent => {
               if (!isCurrentRun()) { return; }
               item.progress = percent;
               batch.onProgress?.(item.file, percent);
-            }, uploadController.signal, thumbnail);
+            }, uploadController.signal);
           if (!isCurrentRun()) { return; }
           controller = null;
           activeUploads.value = activeUploads.value.filter(upload => upload !== item);

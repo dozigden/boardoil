@@ -183,7 +183,7 @@ public sealed class CardAttachmentService(
                 content = buffered;
             }
 
-            var info = AttachmentImageInspector.Inspect(content, options);
+            var info = AttachmentImageInspector.InspectOriginal(content);
             content.Position = 0;
             return new AttachmentImageContent(content, info.ContentType, info.Width, info.Height);
         }
@@ -672,13 +672,12 @@ public sealed class CardAttachmentService(
             await buffer.WriteAsync(bytes.AsMemory(0, count), cancellationToken);
         }
         buffer.Position = 0;
-        var thumbnailOptions = new AttachmentStorageOptions
-        {
-            MaxImageEdgeLength = options.MaxThumbnailEdgeLength,
-            MaxImagePixelCount = (long)options.MaxThumbnailEdgeLength * options.MaxThumbnailEdgeLength
-        };
-        var info = AttachmentImageInspector.Inspect(buffer, thumbnailOptions);
+        var info = AttachmentImageInspector.Inspect(buffer);
         if (info.ContentType != "image/png") { throw new UnsupportedAttachmentImageException(); }
+        if (info.Width > options.MaxThumbnailEdgeLength || info.Height > options.MaxThumbnailEdgeLength)
+        {
+            throw new AttachmentImageDimensionsException($"Thumbnail image must be no more than {options.MaxThumbnailEdgeLength} pixels per edge.");
+        }
         return buffer.ToArray();
     }
 
@@ -691,9 +690,9 @@ public sealed class CardAttachmentService(
             {
                 using var buffer = new MemoryStream();
                 await content.CopyToAsync(buffer, cancellationToken);
-                AttachmentImageInspector.Inspect(buffer, options);
+                AttachmentImageInspector.InspectOriginal(buffer);
             }
-            else { AttachmentImageInspector.Inspect(content, options); }
+            else { AttachmentImageInspector.InspectOriginal(content); }
             return true;
         }
         catch (Exception exception) when (exception is UnsupportedAttachmentImageException or AttachmentImageDimensionsException

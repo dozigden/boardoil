@@ -26,6 +26,8 @@ Compose mounts `./boardoil-data` at `/data` in the container. It holds the SQLit
 | `BoardOil__AttachmentRootPath` | `/data/attachments` | Private file storage inside the container |
 | `BoardOil__AttachmentMaxByteLength` | `10485760` | Maximum file size in bytes (10 MiB) |
 
+BoardOil can display attachment images inline and generate previews up to 20 megapixels. Larger images can still be uploaded and downloaded within the file-size limit.
+
 ## MCP configuration
 
 Point the client at `https://your-boardoil-address/mcp` and sign in with OAuth. For client-specific instructions or access-token setup, see [Connect an MCP Client to BoardOil](MCP.md).

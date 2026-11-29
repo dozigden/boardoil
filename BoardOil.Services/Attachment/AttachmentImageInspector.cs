@@ -1,14 +1,25 @@
 using System.Buffers.Binary;
-using BoardOil.Abstractions.Attachment;
 
 namespace BoardOil.Services.Attachment;
 
 internal static class AttachmentImageInspector
 {
+    private const int MaxOriginalImageMegapixels = 20;
     private static readonly byte[] PngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
     private static readonly byte[] Vp8FrameStart = [0x9d, 0x01, 0x2a];
 
-    public static AttachmentImageInfo Inspect(Stream content, AttachmentStorageOptions options)
+    public static AttachmentImageInfo InspectOriginal(Stream content)
+    {
+        var info = Inspect(content);
+        if ((long)info.Width * info.Height > MaxOriginalImageMegapixels * 1_000_000L)
+        {
+            throw new AttachmentImageDimensionsException($"Attachment image must be no more than {MaxOriginalImageMegapixels} megapixels.");
+        }
+
+        return info;
+    }
+
+    public static AttachmentImageInfo Inspect(Stream content)
     {
         if (!content.CanSeek)
         {
@@ -19,10 +30,8 @@ internal static class AttachmentImageInspector
         try
         {
             content.Position = 0;
-            var info = TryReadPng(content) ?? TryReadJpeg(content) ?? TryReadWebP(content) ?? TryReadGif(content)
+            return TryReadPng(content) ?? TryReadJpeg(content) ?? TryReadWebP(content) ?? TryReadGif(content)
                 ?? throw new UnsupportedAttachmentImageException();
-            ValidateDimensions(info, options);
-            return info;
         }
         finally
         {
@@ -166,15 +175,6 @@ internal static class AttachmentImageInspector
         return new(contentType, (int)width, (int)height);
     }
 
-    private static void ValidateDimensions(AttachmentImageInfo info, AttachmentStorageOptions options)
-    {
-        if (info.Width > options.MaxImageEdgeLength || info.Height > options.MaxImageEdgeLength
-            || (long)info.Width * info.Height > options.MaxImagePixelCount)
-        {
-            throw new AttachmentImageDimensionsException(options.MaxImagePixelCount, options.MaxImageEdgeLength);
-        }
-    }
-
     private static bool TryReadExactly(Stream content, Span<byte> buffer)
     {
         var offset = 0;
@@ -204,5 +204,4 @@ internal sealed record AttachmentImageInfo(string ContentType, int Width, int He
 
 public sealed class UnsupportedAttachmentImageException : Exception;
 
-public sealed class AttachmentImageDimensionsException(long maxPixelCount, int maxEdgeLength)
-    : Exception($"Attachment image must be no more than {maxPixelCount} pixels with each edge no longer than {maxEdgeLength} pixels.");
+public sealed class AttachmentImageDimensionsException(string message) : Exception(message);
