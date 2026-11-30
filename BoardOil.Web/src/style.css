@@ -446,25 +446,22 @@
   font-family: var(--bo-emoji-font-family);
 }
 
-body {
-  margin: 0;
-  min-height: 100vh;
-  background: radial-gradient(circle at 20% 20%, var(--bo-bg-body-start) 0%, var(--bo-bg-body-mid) 44%, var(--bo-bg-body-end) 100%);
-}
-
-html,
-body,
-#app {
-  height: 100%;
-}
-
-body {
+html {
+  height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   overscroll-behavior: none;
 }
 
+body,
 #app {
+  height: 100%;
   overflow: hidden;
+}
+
+body {
+  margin: 0;
+  background: radial-gradient(circle at 20% 20%, var(--bo-bg-body-start) 0%, var(--bo-bg-body-mid) 44%, var(--bo-bg-body-end) 100%);
 }
 
 .toolbar {
