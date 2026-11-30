@@ -226,6 +226,9 @@ test('custom controls retain their drafts, show mapped errors and update the liv
   const selectedEmoji = (await emojiTrigger.textContent())!.trim();
   const preview = dialog.getByRole('article', { name: 'Card type preview', exact: true });
   await expect(preview).toContainText(`${selectedEmoji} Compound type`);
+  const emojiFont = await emojiTrigger.getByText(selectedEmoji, { exact: true })
+    .evaluate(element => getComputedStyle(element).fontFamily);
+  await expect(preview.getByText(selectedEmoji, { exact: true })).toHaveCSS('font-family', emojiFont);
 
   await style.getByRole('combobox', { name: 'Style', exact: true }).selectOption('gradient');
   await style.getByLabel('Left Color', { exact: true }).fill('#112233');

@@ -3,7 +3,9 @@
     <span class="badge">Preview</span>
     <article class="card-type-preview-card" :class="classes" :style="style" aria-label="Card type preview">
       <div class="card-header">
-        <strong class="card-title">{{ title }}</strong>
+        <strong class="card-title">
+          <span v-if="emoji" class="bo-emoji" aria-hidden="true">{{ emoji }}</span>{{ emoji ? ' ' : '' }}{{ name }}
+        </strong>
         <span class="card-id">#123</span>
       </div>
     </article>
@@ -19,11 +21,8 @@ const props = defineProps<{ draft: CardTypeDraft; fallbackName: string }>();
 const presentation = computed(() => ({ styleName: props.draft.style.styleName, stylePropertiesJson: buildStylePropertiesJsonFromDraft(props.draft.style) }));
 const classes = computed(() => getCardSurfaceClassList(presentation.value));
 const style = computed(() => getCardSurfaceStyle(presentation.value));
-const title = computed(() => {
-  const name = props.draft.name.trim() || props.fallbackName;
-  const emoji = normaliseCardTypeEmojiForRender(props.draft.emoji);
-  return emoji ? `${emoji} ${name}` : name;
-});
+const name = computed(() => props.draft.name.trim() || props.fallbackName);
+const emoji = computed(() => normaliseCardTypeEmojiForRender(props.draft.emoji));
 </script>
 
 <style scoped>
