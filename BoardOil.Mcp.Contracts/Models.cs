@@ -430,56 +430,56 @@ public sealed record CardCreateInput
 
 public sealed record CardUpdateInput
 {
-    private int? _assignedUserId;
-    private bool _assignedUserIdSpecified;
-    private string? _slickName;
-    private bool _slickNameSpecified;
-    private string? _externalUrl;
-    private bool _externalUrlSpecified;
+    private CardChanges _changes;
 
     public int? BoardId { get; init; }
     public int? Id { get; init; }
     public int? ColumnId { get; init; }
-    public int? CardTypeId { get; init; }
+
+    [JsonIgnore]
+    public CardChanges Changes => _changes;
+
+    public string? Title
+    {
+        get => Changes.Title.Value;
+        init => _changes = _changes with { Title = new(value) };
+    }
+
+    public string? Description
+    {
+        get => Changes.Description.Value;
+        init => _changes = _changes with { Description = new(value) };
+    }
+
+    public IReadOnlyList<string>? TagNames
+    {
+        get => Changes.TagNames.Value;
+        init => _changes = _changes with { TagNames = new(value) };
+    }
+
+    public int? CardTypeId
+    {
+        get => Changes.CardTypeId.Value;
+        init => _changes = _changes with { CardTypeId = new(value) };
+    }
+
     public int? AssignedUserId
     {
-        get => _assignedUserId;
-        init
-        {
-            _assignedUserId = value;
-            _assignedUserIdSpecified = true;
-        }
+        get => Changes.AssignedUserId.Value;
+        init => _changes = _changes with { AssignedUserId = new(value) };
     }
+
     public string? SlickName
     {
-        get => _slickName;
-        init
-        {
-            _slickName = value;
-            _slickNameSpecified = true;
-        }
+        get => Changes.SlickName.Value;
+        init => _changes = _changes with { SlickName = new(value) };
     }
+
     public string? ExternalUrl
     {
-        get => _externalUrl;
-        init
-        {
-            _externalUrl = value;
-            _externalUrlSpecified = true;
-        }
+        get => Changes.ExternalUrl.Value;
+        init => _changes = _changes with { ExternalUrl = new(value) };
     }
-    public string Title { get; init; } = string.Empty;
-    public string Description { get; init; } = string.Empty;
-    public IReadOnlyList<string> TagNames { get; init; } = [];
-
-    [JsonIgnore]
-    public bool AssignedUserIdSpecified => _assignedUserIdSpecified;
-
-    [JsonIgnore]
-    public bool SlickNameSpecified => _slickNameSpecified;
-
-    [JsonIgnore]
-    public bool ExternalUrlSpecified => _externalUrlSpecified;
 }
 
 public sealed record CardSearchInput

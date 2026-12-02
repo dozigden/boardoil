@@ -8,19 +8,9 @@ This file defines how agents should manage work tracking and source control in t
 - This repository's default board is BoardOil Development (`boardId: 1`).
 - Repository proxy scripts for board MCP operations have been removed.
 - Use direct MCP tools for board operations.
-- For card description-only updates, `card.update` is a full-state update. Always provide:
-  - `boardId`
-  - `id`
-  - `cardTypeId`
-  - `slickName`
-  - `externalUrl`
-  - `title`
-  - `description`
-  - `tagNames`
-- Safe pattern for description edits:
-  - read current card from `card.get`
-  - preserve existing `title`, `tagNames`, `cardTypeId`, `slickName`, and `externalUrl`
-  - send only the new `description` alongside preserved required fields
+- `card_update` accepts `boardId`, `id`, and the fields to change. Omitted fields keep their current values.
+- `description` and `tagNames` replace the whole field. Read the current value with `card_get` before appending text or adding or removing individual tags.
+- If the connected server still requires a full payload, read the card with `card_get` and send the current values for the other required fields alongside the change.
 - Treat MCP `isError: true` responses as failed operations.
 - Treat the board as the execution source of truth during board-driven work.
 

@@ -199,10 +199,11 @@ public sealed class CardService(
         catch (IOException) { return new ApiError(409, "An attachment could not be copied. No duplicate was created."); }
     }
 
-    public async Task<ApiResult<CardDto>> UpdateCardAsync(int boardId, int id, UpdateCardRequest request, int actorUserId)
-    {
-        return await updateCardService.ExecuteAsync(boardId, id, request, actorUserId);
-    }
+    public Task<ApiResult<CardDto>> UpdateCardAsync(int boardId, int id, UpdateCardRequest request, int actorUserId) =>
+        ApplyCardChangesAsync(boardId, id, CardChanges.FromUpdate(request), actorUserId);
+
+    public Task<ApiResult<CardDto>> ApplyCardChangesAsync(int boardId, int id, CardChanges changes, int actorUserId) =>
+        updateCardService.ExecuteAsync(boardId, id, changes, actorUserId);
 
     public async Task<ApiResult<CardDto>> MoveCardAsync(int boardId, int id, MoveCardRequest request, int actorUserId)
     {

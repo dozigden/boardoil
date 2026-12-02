@@ -575,12 +575,14 @@ public sealed class McpToolDiscoveryIntegrationTests : McpIntegrationTestBase
         Assert.Contains("card_attachment_upload",
             cardUpdateProperties.GetProperty("description").GetProperty("description").GetString(),
             StringComparison.Ordinal);
-        var cardUpdateRequired = cardUpdateTool.GetProperty("inputSchema").GetProperty("required").EnumerateArray().Select(x => Assert.IsType<string>(x.GetString())).ToArray();
-        Assert.DoesNotContain("columnId", cardUpdateRequired);
-        Assert.Contains("cardTypeId", cardUpdateRequired);
-        Assert.DoesNotContain("assignedUserId", cardUpdateRequired);
-        Assert.Contains("slickName", cardUpdateRequired);
-        Assert.Contains("externalUrl", cardUpdateRequired);
+        var cardUpdateSchema = cardUpdateTool.GetProperty("inputSchema");
+        Assert.Equal(["boardId", "id"], cardUpdateSchema.GetProperty("required").EnumerateArray().Select(x => Assert.IsType<string>(x.GetString())).ToArray());
+        var updateAlternatives = cardUpdateSchema.GetProperty("anyOf").EnumerateArray().ToDictionary(
+            branch => Assert.IsType<string>(Assert.Single(branch.GetProperty("required").EnumerateArray()).GetString()));
+        Assert.Equal(
+            ["assignedUserId", "cardTypeId", "columnId", "description", "externalUrl", "slickName", "tagNames", "title"],
+            updateAlternatives.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal("integer", updateAlternatives["columnId"].GetProperty("properties").GetProperty("columnId").GetProperty("type").GetString());
 
         var cardCommentCreateTool = McpJsonRpcClient.GetToolByName(toolsListPayload, ToolNames.CardCommentCreate);
         var cardCommentCreateProperties = cardCommentCreateTool.GetProperty("inputSchema").GetProperty("properties");

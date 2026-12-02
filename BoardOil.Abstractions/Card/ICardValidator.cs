@@ -6,5 +6,5 @@ namespace BoardOil.Abstractions.Card;
 public interface ICardValidator
 {
     Task<IReadOnlyList<ValidationError>> ValidateCreateAsync(int boardId, CreateCardRequest request);
-    Task<IReadOnlyList<ValidationError>> ValidateUpdateAsync(int boardId, UpdateCardRequest request, int? currentAssignedUserId);
+    Task<IReadOnlyList<ValidationError>> ValidateUpdateAsync(int boardId, CardChanges changes, int? currentAssignedUserId);
 }

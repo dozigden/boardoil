@@ -1082,113 +1082,96 @@ public sealed class McpToolExecutionIntegrationTests : McpIntegrationTestBase, I
     }
 
     [Fact]
-    public async Task CardUpdate_WhenAssignedUserIdIsOmitted_ShouldPreserveExistingAssignment()
+    public async Task CardUpdate_WithOnlyTitle_ShouldPreserveOtherFields()
     {
-        // Arrange
         var client = CreateClient();
         await RegisterInitialAdminAsync(client);
         var patToken = await CreateMachinePatAsync(client);
+        var originalCard = await CreatePopulatedCardAsync(client, patToken);
+        var id = originalCard.GetProperty("id").GetInt32();
 
-        var boardGetResponse = await McpJsonRpcClient.SendRequestAsync(
-            client,
-            "tools/call",
-            new
-            {
-                name = "board_get",
-                arguments = new { id = 1 }
-            },
-            "board-get-before-assignment-omitted-update",
-            patToken);
-        Assert.Equal(HttpStatusCode.OK, boardGetResponse.StatusCode);
-        using var boardGetPayload = await McpJsonRpcClient.ParseJsonAsync(boardGetResponse);
+        using var response = await McpJsonRpcClient.SendRequestAsync(
+            client, "tools/call", new { name = "card_update", arguments = new { boardId = 1, id, title = "Updated title" } },
+            "update-only-title", patToken);
+        response.EnsureSuccessStatusCode();
+        using var payload = await McpJsonRpcClient.ParseJsonAsync(response);
+        Assert.Equal(id, AssertReceipt(payload, "updated").GetProperty("id").GetInt32());
 
-        var todoColumnId = McpJsonRpcClient.GetStructuredContent(boardGetPayload)
-            .GetProperty("columns")
-            .EnumerateArray()
-            .Single(column => column.GetProperty("title").GetString() == "Todo")
-            .GetProperty("id")
-            .GetInt32();
+        var updatedCard = await GetCardAsync(client, patToken, 1, id);
+        Assert.Equal("Updated title", updatedCard.GetProperty("title").GetString());
+        Assert.Equal("Original description", updatedCard.GetProperty("description").GetString());
+        Assert.Equal("Original tag", Assert.Single(updatedCard.GetProperty("tagNames").EnumerateArray()).GetString());
+        Assert.Equal("Original slick", updatedCard.GetProperty("slick").GetProperty("name").GetString());
+        Assert.Equal("https://example.com/original", updatedCard.GetProperty("externalUrl").GetString());
+        Assert.Equal(originalCard.GetProperty("assignedUserId").GetInt32(), updatedCard.GetProperty("assignedUserId").GetInt32());
+        Assert.Equal(originalCard.GetProperty("cardTypeId").GetInt32(), updatedCard.GetProperty("cardTypeId").GetInt32());
+        Assert.Equal(originalCard.GetProperty("columnId").GetInt32(), updatedCard.GetProperty("columnId").GetInt32());
+        Assert.Equal(originalCard.GetProperty("sortKey").GetString(), updatedCard.GetProperty("sortKey").GetString());
+    }
 
-        var usersResponse = await client.GetAsync("/api/users");
-        usersResponse.EnsureSuccessStatusCode();
-        using var usersPayload = JsonDocument.Parse(await usersResponse.Content.ReadAsStringAsync());
-        var adminUser = usersPayload.RootElement
-            .GetProperty("data")
-            .EnumerateArray()
-            .Single(user => string.Equals(user.GetProperty("userName").GetString(), "admin", StringComparison.Ordinal));
-        var adminUserId = adminUser.GetProperty("id").GetInt32();
+    [Fact]
+    public async Task CardUpdate_WithExplicitClears_ShouldClearOnlySuppliedFields()
+    {
+        var client = CreateClient();
+        await RegisterInitialAdminAsync(client);
+        var patToken = await CreateMachinePatAsync(client);
+        var originalCard = await CreatePopulatedCardAsync(client, patToken);
+        var id = originalCard.GetProperty("id").GetInt32();
 
-        var createResponse = await McpJsonRpcClient.SendRequestAsync(
-            client,
-            "tools/call",
-            new
-            {
-                name = "card_create",
-                arguments = new
-                {
-                    boardId = 1,
-                    columnId = todoColumnId,
-                    cardTypeId = (int?)null,
-                    assignedUserId = adminUserId,
-                    title = "Assigned by MCP",
-                    description = "",
-                    tagNames = Array.Empty<string>()
-                }
-            },
-            "card-create-assigned-before-omitted-update",
-            patToken);
-        Assert.Equal(HttpStatusCode.OK, createResponse.StatusCode);
-        using var createPayload = await McpJsonRpcClient.ParseJsonAsync(createResponse);
-        var createdCard = await GetCardAsync(client, patToken, 1, AssertReceipt(createPayload, "created").GetProperty("id").GetInt32());
-        var createdCardId = createdCard.GetProperty("id").GetInt32();
-        var createdCardTypeId = createdCard.GetProperty("cardTypeId").GetInt32();
-
-        // Act
-        var updateResponse = await McpJsonRpcClient.SendRequestAsync(
-            client,
-            "tools/call",
-            new
+        using var response = await McpJsonRpcClient.SendRequestAsync(
+            client, "tools/call", new
             {
                 name = "card_update",
                 arguments = new
                 {
                     boardId = 1,
-                    id = createdCardId,
-                    columnId = todoColumnId,
-                    cardTypeId = createdCardTypeId,
+                    id,
+                    columnId = (int?)null,
+                    assignedUserId = (int?)null,
                     slickName = (string?)null,
                     externalUrl = (string?)null,
-                    title = "Assigned by MCP (updated)",
                     description = "",
                     tagNames = Array.Empty<string>()
                 }
             },
-            "card-update-omitted-assigned-user-id",
-            patToken);
-        Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
+            "clear-card-fields", patToken);
+        response.EnsureSuccessStatusCode();
+        using var payload = await McpJsonRpcClient.ParseJsonAsync(response);
+        AssertReceipt(payload, "updated");
 
-        var cardGetResponse = await McpJsonRpcClient.SendRequestAsync(
-            client,
-            "tools/call",
-            new
-            {
-                name = "card_get",
-                arguments = new
-                {
-                    boardId = 1,
-                    id = createdCardId
-                }
-            },
-            "card-get-after-omitted-assigned-user-id-update",
-            patToken);
-        Assert.Equal(HttpStatusCode.OK, cardGetResponse.StatusCode);
-        using var cardGetPayload = await McpJsonRpcClient.ParseJsonAsync(cardGetResponse);
+        var updatedCard = await GetCardAsync(client, patToken, 1, id);
+        Assert.Equal(JsonValueKind.Null, updatedCard.GetProperty("assignedUserId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, updatedCard.GetProperty("slickId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, updatedCard.GetProperty("externalUrl").ValueKind);
+        Assert.Equal("", updatedCard.GetProperty("description").GetString());
+        Assert.Empty(updatedCard.GetProperty("tagNames").EnumerateArray());
+        Assert.Equal(originalCard.GetProperty("columnId").GetInt32(), updatedCard.GetProperty("columnId").GetInt32());
+    }
 
-        // Assert
-        var cardData = McpJsonRpcClient.GetStructuredContent(cardGetPayload);
-        Assert.Equal(adminUserId, cardData.GetProperty("assignedUserId").GetInt32());
-        Assert.Equal("admin", cardData.GetProperty("assignedUserDisplayName").GetString());
-        Assert.False(cardData.TryGetProperty("assignedUserName", out _));
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"columnId":null}""")]
+    [InlineData("""{"title":"Rejected title","description":null}""")]
+    public async Task CardUpdate_WithInvalidPartialArguments_ShouldRejectWithoutMutating(string editsJson)
+    {
+        var client = CreateClient();
+        await RegisterInitialAdminAsync(client);
+        var patToken = await CreateMachinePatAsync(client);
+        var originalCard = await CreatePopulatedCardAsync(client, patToken);
+        var id = originalCard.GetProperty("id").GetInt32();
+        var arguments = JsonSerializer.Deserialize<Dictionary<string, object?>>(editsJson)!;
+        arguments["boardId"] = 1;
+        arguments["id"] = id;
+
+        using var response = await McpJsonRpcClient.SendRequestAsync(
+            client, "tools/call", new { name = "card_update", arguments }, "reject-partial-update", patToken);
+        response.EnsureSuccessStatusCode();
+        using var payload = await McpJsonRpcClient.ParseJsonAsync(response);
+
+        Assert.True(payload.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
+        Assert.Equal("validation_failed", McpJsonRpcClient.GetStructuredContent(payload).GetProperty("code").GetString());
+        var currentCard = await GetCardAsync(client, patToken, 1, id);
+        Assert.True(JsonElement.DeepEquals(originalCard, currentCard));
     }
 
     [Fact]
@@ -1344,103 +1327,6 @@ public sealed class McpToolExecutionIntegrationTests : McpIntegrationTestBase, I
         var cardAfterNullClear = McpJsonRpcClient.GetStructuredContent(cardGetAfterNullClearPayload);
         Assert.Equal(JsonValueKind.Null, cardAfterNullClear.GetProperty("slickId").ValueKind);
         Assert.Equal(JsonValueKind.Null, cardAfterNullClear.GetProperty("slick").ValueKind);
-
-        // Act: slick can be set again.
-        var setAgainResponse = await McpJsonRpcClient.SendRequestAsync(
-            client,
-            "tools/call",
-            new
-            {
-                name = "card_update",
-                arguments = new
-                {
-                    boardId = 1,
-                    id = cardId,
-                    cardTypeId,
-                    title = "MCP slick-name card",
-                    description = "",
-                    tagNames = Array.Empty<string>(),
-                    slickName = "Release train",
-                    externalUrl = (string?)null
-                }
-            },
-            "card-update-set-slick-before-omit-clear",
-            patToken);
-        Assert.Equal(HttpStatusCode.OK, setAgainResponse.StatusCode);
-
-        // Act: omitted slickName is rejected because slickName is required on card_update.
-        var updateWithOmittedSlickNameResponse = await McpJsonRpcClient.SendRequestAsync(
-            client,
-            "tools/call",
-            new
-            {
-                name = "card_update",
-                arguments = new
-                {
-                    boardId = 1,
-                    id = cardId,
-                    cardTypeId,
-                    title = "MCP slick-name card",
-                    description = "",
-                    tagNames = Array.Empty<string>(),
-                    externalUrl = (string?)null
-                }
-            },
-            "card-update-omitted-slick-required",
-            patToken);
-        Assert.Equal(HttpStatusCode.OK, updateWithOmittedSlickNameResponse.StatusCode);
-        using var updateWithOmittedSlickNamePayload = await McpJsonRpcClient.ParseJsonAsync(updateWithOmittedSlickNameResponse);
-
-        var omittedSlickValidation = McpJsonRpcClient.GetStructuredContent(updateWithOmittedSlickNamePayload);
-        Assert.Equal("validation_failed", omittedSlickValidation.GetProperty("code").GetString());
-        var omittedSlickValidationErrors = omittedSlickValidation.GetProperty("validationErrors");
-        Assert.True(omittedSlickValidationErrors.TryGetProperty("slickName", out var slickErrors));
-        Assert.NotEmpty(slickErrors.EnumerateArray());
-
-        // Act: omitted externalUrl is rejected because externalUrl is required on card_update.
-        var updateWithOmittedExternalUrlResponse = await McpJsonRpcClient.SendRequestAsync(
-            client,
-            "tools/call",
-            new
-            {
-                name = "card_update",
-                arguments = new
-                {
-                    boardId = 1,
-                    id = cardId,
-                    cardTypeId,
-                    title = "MCP slick-name card",
-                    description = "",
-                    tagNames = Array.Empty<string>(),
-                    slickName = "Release train"
-                }
-            },
-            "card-update-omitted-external-url-required",
-            patToken);
-        Assert.Equal(HttpStatusCode.OK, updateWithOmittedExternalUrlResponse.StatusCode);
-        using var updateWithOmittedExternalUrlPayload = await McpJsonRpcClient.ParseJsonAsync(updateWithOmittedExternalUrlResponse);
-
-        var omittedExternalUrlValidation = McpJsonRpcClient.GetStructuredContent(updateWithOmittedExternalUrlPayload);
-        Assert.Equal("validation_failed", omittedExternalUrlValidation.GetProperty("code").GetString());
-        var omittedExternalUrlValidationErrors = omittedExternalUrlValidation.GetProperty("validationErrors");
-        Assert.True(omittedExternalUrlValidationErrors.TryGetProperty("externalUrl", out var externalUrlErrors));
-        Assert.NotEmpty(externalUrlErrors.EnumerateArray());
-
-        var cardGetAfterRejectedOmittedSlickResponse = await McpJsonRpcClient.SendRequestAsync(
-            client,
-            "tools/call",
-            new
-            {
-                name = "card_get",
-                arguments = new { boardId = 1, id = cardId }
-            },
-            "card-get-after-omitted-slick-rejected",
-            patToken);
-        Assert.Equal(HttpStatusCode.OK, cardGetAfterRejectedOmittedSlickResponse.StatusCode);
-        using var cardGetAfterRejectedOmittedSlickPayload = await McpJsonRpcClient.ParseJsonAsync(cardGetAfterRejectedOmittedSlickResponse);
-        var cardAfterRejectedOmittedSlick = McpJsonRpcClient.GetStructuredContent(cardGetAfterRejectedOmittedSlickPayload);
-        Assert.NotEqual(JsonValueKind.Null, cardAfterRejectedOmittedSlick.GetProperty("slickId").ValueKind);
-        Assert.Equal("Release train", cardAfterRejectedOmittedSlick.GetProperty("slick").GetProperty("name").GetString());
     }
 
     [Fact]
@@ -1871,6 +1757,63 @@ public sealed class McpToolExecutionIntegrationTests : McpIntegrationTestBase, I
         Assert.Equal("text", content[0].GetProperty("type").GetString());
         Assert.Equal(receipt.GetRawText(), content[0].GetProperty("text").GetString());
         return receipt;
+    }
+
+    private static async Task<JsonElement> CreatePopulatedCardAsync(HttpClient client, string patToken)
+    {
+        var boardGetResponse = await McpJsonRpcClient.SendRequestAsync(
+            client,
+            "tools/call",
+            new
+            {
+                name = "board_get",
+                arguments = new { id = 1 }
+            },
+            "board-get-before-populated-card-create",
+            patToken);
+        Assert.Equal(HttpStatusCode.OK, boardGetResponse.StatusCode);
+        using var boardGetPayload = await McpJsonRpcClient.ParseJsonAsync(boardGetResponse);
+
+        var todoColumnId = McpJsonRpcClient.GetStructuredContent(boardGetPayload)
+            .GetProperty("columns")
+            .EnumerateArray()
+            .Single(column => column.GetProperty("title").GetString() == "Todo")
+            .GetProperty("id")
+            .GetInt32();
+
+        var usersResponse = await client.GetAsync("/api/users");
+        usersResponse.EnsureSuccessStatusCode();
+        using var usersPayload = JsonDocument.Parse(await usersResponse.Content.ReadAsStringAsync());
+        var adminUser = usersPayload.RootElement
+            .GetProperty("data")
+            .EnumerateArray()
+            .Single(user => string.Equals(user.GetProperty("userName").GetString(), "admin", StringComparison.Ordinal));
+        var adminUserId = adminUser.GetProperty("id").GetInt32();
+
+        var createResponse = await McpJsonRpcClient.SendRequestAsync(
+            client,
+            "tools/call",
+            new
+            {
+                name = "card_create",
+                arguments = new
+                {
+                    boardId = 1,
+                    columnId = todoColumnId,
+                    cardTypeId = (int?)null,
+                    assignedUserId = adminUserId,
+                    title = "Assigned by MCP",
+                    description = "Original description",
+                    tagNames = new[] { "Original tag" },
+                    slickName = "Original slick",
+                    externalUrl = "https://example.com/original"
+                }
+            },
+            "create-populated-card",
+            patToken);
+        Assert.Equal(HttpStatusCode.OK, createResponse.StatusCode);
+        using var createPayload = await McpJsonRpcClient.ParseJsonAsync(createResponse);
+        return await GetCardAsync(client, patToken, 1, AssertReceipt(createPayload, "created").GetProperty("id").GetInt32());
     }
 
     private static async Task<JsonElement> GetCardAsync(HttpClient client, string patToken, int boardId, int id)

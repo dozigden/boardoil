@@ -55,53 +55,46 @@ public sealed class CardValidator(
         return tagValidationErrors;
     }
 
-    public async Task<IReadOnlyList<ValidationError>> ValidateUpdateAsync(int boardId, UpdateCardRequest request, int? currentAssignedUserId)
+    public async Task<IReadOnlyList<ValidationError>> ValidateUpdateAsync(int boardId, CardChanges changes, int? currentAssignedUserId)
     {
         var errors = new List<ValidationError>();
-        if (request.Title.IsTrimmedNullOrEmpty())
+        if (changes.Title.IsSpecified)
         {
-            errors.Add(new ValidationError("title", "Card title is required."));
+            ValidateTitle(changes.Title.Value, errors);
         }
-        else
-        {
-            ValidateTitle(request.Title, errors);
-        }
-
-        if (request.Description is null)
+        if (changes.Description is { IsSpecified: true, Value: null })
         {
             errors.Add(new ValidationError("description", "Card description is required."));
         }
-        else
+        else if (changes.Description is { IsSpecified: true, Value: { } description })
         {
-            ValidateDescription(request.Description, errors);
+            ValidateDescription(description, errors);
         }
 
-        if (request.TagNames is null)
+        if (changes.TagNames is { IsSpecified: true, Value: null })
         {
             errors.Add(new ValidationError("tagNames", "Tag names are required."));
         }
 
-        if (request.CardTypeId <= 0)
+        if (changes.CardTypeId.IsSpecified && changes.CardTypeId.Value is not > 0)
         {
             errors.Add(new ValidationError("cardTypeId", "Card type is required."));
         }
 
-        if (request.AssignedUserId != currentAssignedUserId)
+        if (changes.AssignedUserId.IsSpecified && changes.AssignedUserId.Value != currentAssignedUserId)
         {
-            await ValidateAssignedUserIdAsync(boardId, request.AssignedUserId, errors);
+            await ValidateAssignedUserIdAsync(boardId, changes.AssignedUserId.Value, errors);
         }
-        var updateSlickValidationError = SlickNameValidation.ValidateOptional(request.SlickName, "slickName");
-        if (updateSlickValidationError is not null)
+        if (changes.SlickName.IsSpecified && SlickNameValidation.ValidateOptional(changes.SlickName.Value, "slickName") is { } slickError)
         {
-            errors.Add(updateSlickValidationError);
+            errors.Add(slickError);
         }
-        var updateExternalUrlValidationError = CardExternalUrl.ValidateOptional(request.ExternalUrl, "externalUrl");
-        if (updateExternalUrlValidationError is not null)
+        if (changes.ExternalUrl.IsSpecified && CardExternalUrl.ValidateOptional(changes.ExternalUrl.Value, "externalUrl") is { } externalUrlError)
         {
-            errors.Add(updateExternalUrlValidationError);
+            errors.Add(externalUrlError);
         }
 
-        if (request.BoardColumnId is int boardColumnId)
+        if (changes.BoardColumnId is int boardColumnId)
         {
             if (boardColumnId <= 0)
             {
@@ -122,13 +115,7 @@ public sealed class CardValidator(
             return errors;
         }
 
-        var tagValidationErrors = ValidateTagNames(request.TagNames!);
-        if (tagValidationErrors.Count > 0)
-        {
-            return tagValidationErrors;
-        }
-
-        return Array.Empty<ValidationError>();
+        return ValidateTagNames(changes.TagNames.Value);
     }
 
     private async Task ValidateAssignedUserIdAsync(int boardId, int? assignedUserId, ICollection<ValidationError> errors)
@@ -151,9 +138,9 @@ public sealed class CardValidator(
         }
     }
 
-    private static void ValidateTitle(string title, ICollection<ValidationError> errors)
+    private static void ValidateTitle(string? title, ICollection<ValidationError> errors)
     {
-        var normalized = title.Trim();
+        var normalized = title?.Trim();
         if (string.IsNullOrWhiteSpace(normalized))
         {
             errors.Add(new ValidationError("title", "Card title is required."));
@@ -196,6 +183,11 @@ public sealed class CardValidator(
         var tagValidationErrors = new List<ValidationError>();
         foreach (var tagName in tagNames)
         {
+            if (tagName is null)
+            {
+                tagValidationErrors.Add(new ValidationError("tagNames", "Tag names cannot be null."));
+                continue;
+            }
             var canonicalName = tagName.Trim();
             if (string.IsNullOrWhiteSpace(canonicalName))
             {

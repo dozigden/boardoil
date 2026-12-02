@@ -719,20 +719,30 @@ public static partial class ToolSchemas
       "properties": {
         "boardId": { "type": "integer", "minimum": 1 },
         "id": { "type": "integer", "minimum": 1 },
-        "columnId": { "type": ["integer", "null"], "minimum": 1, "description": "Resolve from card_options_get.columns[].id, or omit to preserve the current column." },
+        "columnId": { "type": ["integer", "null"], "minimum": 1, "description": "Resolve from card_options_get.columns[].id. Omit or use null to preserve the current column." },
         "cardTypeId": { "type": "integer", "minimum": 1, "description": "Resolve from card_options_get.cardTypes[].id." },
         "assignedUserId": { "type": ["integer", "null"], "minimum": 1, "description": "Resolve from card_options_get.members[].userId, or use null for an unassigned card." },
         "slickName": { "type": ["string", "null"], "maxLength": 40, "description": "Use card_options_get.slicks[].name to reuse an established slick, provide a new name to create one, or use null for no slick." },
-        "externalUrl": { "type": ["string", "null"], "format": "uri" },
+        "externalUrl": { "type": ["string", "null"], "format": "uri", "description": "Set an absolute HTTP or HTTPS URL, or use null to clear it." },
         "title": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "description": { "type": "string", "maxLength": 20000, "description": "Card description Markdown. To add a BoardOil-hosted image, use card_attachment_upload, complete its HTTP PUT, then insert the returned markdownSnippet here." },
+        "description": { "type": "string", "maxLength": 20000, "description": "Replace the entire card description in Markdown. An empty string clears it. To add a BoardOil-hosted image, use card_attachment_upload, complete its HTTP PUT, then insert the returned markdownSnippet here." },
         "tagNames": {
           "type": "array",
           "items": { "type": "string", "minLength": 1, "maxLength": 80 },
-          "description": "Use card_options_get.tags[].name to reuse established tags. New names create tags."
+          "description": "Replace the complete card tag list. An empty array clears it. Use card_options_get.tags[].name to reuse established tags. New names create tags."
         }
       },
-      "required": ["boardId", "id", "cardTypeId", "slickName", "externalUrl", "title", "description", "tagNames"],
+      "required": ["boardId", "id"],
+      "anyOf": [
+        { "required": ["title"] },
+        { "required": ["description"] },
+        { "required": ["tagNames"] },
+        { "required": ["cardTypeId"] },
+        { "required": ["assignedUserId"] },
+        { "required": ["slickName"] },
+        { "required": ["externalUrl"] },
+        { "required": ["columnId"], "properties": { "columnId": { "type": "integer" } } }
+      ],
       "additionalProperties": false
     }
     """;

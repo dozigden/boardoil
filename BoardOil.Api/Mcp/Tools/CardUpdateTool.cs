@@ -14,7 +14,7 @@ public sealed class CardUpdateTool(
     private readonly ICardService _cardService = cardService;
 
     public override McpToolDefinition Definition { get; } =
-        new(ToolNames.CardUpdate, "Update a card. Use card_get to load its current values and card_options_get to resolve valid IDs and existing tag or slick names. To add a BoardOil-hosted image, use card_attachment_upload and insert its markdownSnippet into the description after the HTTP PUT succeeds.", ToolSchemas.CardUpdateInput, ToolSchemas.CardUpdateOutput, MachinePatScopes.McpWrite, ToolDiscoveryOrder.CardUpdate, McpToolBehaviours.IdempotentDestructive);
+        new(ToolNames.CardUpdate, "Update one or more fields on a live card. Omitted fields keep their current values. Description and tagNames replace the whole field. Use card_get when adding to the current description or tag list, and card_options_get to resolve valid IDs and existing tag or slick names. To add a BoardOil-hosted image, use card_attachment_upload and insert its markdownSnippet into the description after the HTTP PUT succeeds.", ToolSchemas.CardUpdateInput, ToolSchemas.CardUpdateOutput, MachinePatScopes.McpWrite, ToolDiscoveryOrder.CardUpdate, McpToolBehaviours.IdempotentDestructive);
 
     protected override async Task<McpToolResult<CardMutationOutput>> ExecuteCoreAsync(
         McpInvocationContext context,
@@ -23,25 +23,25 @@ public sealed class CardUpdateTool(
     {
         cancellationToken.ThrowIfCancellationRequested();
 
+        var changes = input.Changes with { BoardColumnId = input.ColumnId };
         IReadOnlyList<ValidationError> validationErrors =
         [
             ..McpToolCallHelpers.ValidateRequiredIdentifier(input.BoardId, "boardId"),
             ..McpToolCallHelpers.ValidateRequiredIdentifier(input.Id, "id"),
             ..McpToolCallHelpers.ValidateOptionalIdentifier(input.ColumnId, "columnId"),
-            ..McpToolCallHelpers.ValidateOptionalIdentifier(input.AssignedUserId, "assignedUserId"),
-            ..McpToolCallHelpers.ValidateRequiredIdentifier(input.CardTypeId, "cardTypeId")
+            ..McpToolCallHelpers.ValidateOptionalIdentifier(input.AssignedUserId, "assignedUserId")
         ];
-        if (!input.SlickNameSpecified)
+        if (changes.CardTypeId.IsSpecified)
         {
-            validationErrors = [..validationErrors, new ValidationError("slickName", "Slick selection is required. Provide slickName or null.")];
-        }
-        if (!input.ExternalUrlSpecified)
-        {
-            validationErrors = [..validationErrors, new ValidationError("externalUrl", "External URL is required. Provide externalUrl or null.")];
+            validationErrors = [..validationErrors, ..McpToolCallHelpers.ValidateRequiredIdentifier(input.CardTypeId, "cardTypeId")];
         }
         if (validationErrors.Count > 0)
         {
             return Failure(validationErrors);
+        }
+        if (!changes.HasEdits)
+        {
+            return Failure(new McpToolError("validation_failed", "Provide at least one card field to update.", 400));
         }
 
         var boardId = input.BoardId!.Value;
@@ -53,28 +53,7 @@ public sealed class CardUpdateTool(
             return Failure(accessError);
         }
 
-        int? assignedUserId = input.AssignedUserId;
-        var existingCardResult = await _cardService.GetCardAsync(boardId, cardId, context.ActorUserId);
-        if (!existingCardResult.Success || existingCardResult.Data is null)
-        {
-            return Failure(existingCardResult.ToMcpError());
-        }
-
-        if (!input.AssignedUserIdSpecified)
-        {
-            assignedUserId = existingCardResult.Data.AssignedUserId;
-        }
-
-        var request = new UpdateCardRequest(
-            input.Title,
-            input.Description,
-            input.TagNames,
-            input.CardTypeId!.Value,
-            input.ColumnId,
-            assignedUserId,
-            input.SlickName,
-            input.ExternalUrl);
-        var result = await _cardService.UpdateCardAsync(boardId, cardId, request, context.ActorUserId);
+        var result = await _cardService.ApplyCardChangesAsync(boardId, cardId, changes, context.ActorUserId);
         if (!result.Success || result.Data is null)
         {
             return Failure(result.ToMcpError());

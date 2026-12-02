@@ -35,9 +35,9 @@ public sealed class BoardResaveService(
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 examined++;
-                var result = await cards.SaveAsync(card, new UpdateCardRequest(
+                var result = await cards.SaveAsync(card, CardChanges.FromUpdate(new UpdateCardRequest(
                     card.Title, card.Description, card.CardTags.Select(link => link.Tag.Name).ToArray(),
-                    card.CardTypeId, card.BoardColumnId, card.AssignedUserId, card.Slick?.Name, card.ExternalUrl),
+                    card.CardTypeId, card.BoardColumnId, card.AssignedUserId, card.Slick?.Name, card.ExternalUrl)),
                     cancellationToken);
                 if (!result.Success)
                 {
