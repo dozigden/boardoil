@@ -1,0 +1,62 @@
+:root {
+  color-scheme: light dark;
+  --bo-surface-base: light-dark(#fff, #1e2633);
+  --bo-ink-strong: light-dark(#1f2937, #e9eef6);
+  --bo-ink-on-brand: light-dark(#f8f4ff, #f6f2ff);
+  --bo-border-soft: light-dark(#c9d3e3, #3f4c63);
+  --bo-mix-light: #fff;
+  --bo-mix-dark: #111827;
+  --bo-tag-auto-bg: light-dark(#f1ebfb, #2a2238);
+  --bo-tag-auto-text: light-dark(#2b1247, #efe7ff);
+  --bo-tag-auto-border: light-dark(#d8cdec, #5e4d76);
+  color: var(--bo-ink-strong);
+  font: 400 14px/1.35 Montserrat, "Segoe UI", system-ui, sans-serif;
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+[hidden] { display: none !important; }
+body, p, ul { margin: 0; }
+
+article {
+  box-sizing: border-box;
+  inline-size: min(100%, 365px);
+  display: grid;
+  gap: 5px;
+  border: 1px solid var(--bo-border-soft);
+  border-radius: 12px;
+  padding: 9px 11px;
+  background: var(--bo-surface-base);
+  overflow-wrap: anywhere;
+}
+
+header, h1 {
+  display: flex;
+  align-items: baseline;
+  min-inline-size: 0;
+}
+
+header { justify-content: space-between; gap: 8px; }
+h1 { gap: 6px; margin: 0; font: 650 1.05em/1.25 Montserrat, "Segoe UI", system-ui, sans-serif; }
+h1 a { min-inline-size: 0; color: inherit; }
+h1 a[href] { text-decoration-color: color-mix(in srgb, currentColor 65%, transparent); text-underline-offset: 2px; }
+h1 a[href]:is(:hover, :focus-visible) { text-decoration-color: currentColor; }
+.card-number { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+.type-emoji:empty { display: none; }
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  list-style: none;
+  padding: 0;
+}
+
+:where(.tags) li {
+  max-inline-size: 100%;
+  padding: 0 6px;
+  border: 1px solid var(--bo-tag-auto-border);
+  border-radius: 999px;
+  background: var(--bo-tag-auto-bg);
+  color: var(--bo-tag-auto-text);
+}

@@ -95,6 +95,9 @@ BoardOil advertises these OAuth scopes:
 
 Confirm that the client lists the BoardOil tools after connecting. Clients that allow a specific tool to be called can use `identity_get` to show the current BoardOil user, authentication type, and granted scopes.
 
+Clients that support MCP Apps can show a card preview for `card_get`. **Account → Profile → Show card previews in chat** controls previews across your BoardOil MCP connections and is on by default. If your client still uses the previous setting after you save, refresh its MCP tool list or reconnect.
+
+
 OAuth credentials are stored and refreshed by the client. You can inspect or revoke a connection under **User settings → Authentication → OAuth** in BoardOil. Use the client's authentication controls to clear its locally stored credentials when necessary.
 
 ## Card attachments

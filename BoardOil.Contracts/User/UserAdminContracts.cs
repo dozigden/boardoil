@@ -27,7 +27,8 @@ public sealed record OwnUserProfileDto(
     string DisplayName,
     string Email,
     string Role,
-    bool ExperimentalFeaturesEnabled);
+    bool ExperimentalFeaturesEnabled,
+    bool McpCardPreviewsEnabled);
 
 public sealed record CreateUserRequest(string UserName, string DisplayName, string Email, string Password, string Role);
 
@@ -65,5 +66,6 @@ public sealed record UpdateClientAccountRequest(string DisplayName, string Email
 public sealed record UpdateOwnUserProfileRequest(
     string DisplayName,
     string Email,
-    [property: JsonRequired] bool ExperimentalFeaturesEnabled);
+    [property: JsonRequired] bool ExperimentalFeaturesEnabled,
+    bool? McpCardPreviewsEnabled = null);
 public sealed record ResetUserPasswordRequest(string NewPassword);

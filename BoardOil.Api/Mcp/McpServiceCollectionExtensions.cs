@@ -15,6 +15,7 @@ public static class McpServiceCollectionExtensions
 
         services.AddSingleton<IMcpAuthorisationService, McpAuthorisationService>();
         services.AddScoped<McpDiagnosticsAccess>();
+        services.AddScoped<McpCardPreview>();
         services.AddScoped<IAttachmentTransferCredentialValidator, AttachmentTransferCredentialValidator>();
         // The MCP SDK logs complete JSON-RPC messages at Trace, including ticket secrets.
         // Apply to every configured rule so category/provider overrides cannot re-enable that output.
@@ -115,10 +116,14 @@ public static class McpServiceCollectionExtensions
             .WithListResourcesHandler((_, cancellationToken) =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                return ValueTask.FromResult(new ListResourcesResult
-                {
-                    Resources = []
-                });
+                using var scope = mcpServiceProviderAccessor.ServiceProvider.CreateScope();
+                return ValueTask.FromResult(scope.ServiceProvider.GetRequiredService<McpCardPreview>().ListResources());
+            })
+            .WithReadResourceHandler(async (request, cancellationToken) =>
+            {
+                using var scope = mcpServiceProviderAccessor.ServiceProvider.CreateScope();
+                return await scope.ServiceProvider.GetRequiredService<McpCardPreview>()
+                    .ReadResourceAsync(request.Params?.Uri, cancellationToken);
             })
             .WithCallToolHandler((request, cancellationToken) =>
                 mcpServiceProviderAccessor

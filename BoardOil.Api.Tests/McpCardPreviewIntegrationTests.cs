@@ -1,0 +1,91 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using BoardOil.Api.Tests.Infrastructure;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
+using Xunit;
+
+namespace BoardOil.Api.Tests;
+
+public sealed class McpCardPreviewIntegrationTests : McpIntegrationTestBase
+{
+    private const string PreviewUri = "ui://boardoil/card-preview/v1.html";
+    private const string PreviewKey = "io.boardoil/cardPreview";
+
+    [Fact]
+    public async Task CardPreview_WhenUserOptsOut_ShouldKeepCardGetAndTextResponse()
+    {
+        var directory = Directory.CreateTempSubdirectory("boardoil-mcp-test-");
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(directory.FullName, "mcp-card-preview.html"), "<html>Card preview</html>");
+            using var files = new PhysicalFileProvider(directory.FullName);
+
+            var client = CreateClient();
+            Factory.Services.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider = files;
+            await RegisterInitialAdminAsync(client);
+            var token = await CreateMachinePatAsync(client);
+            using var profile = JsonDocument.Parse(await client.GetStringAsync("/api/users/me"));
+            Assert.True(profile.RootElement.GetProperty("data").GetProperty("mcpCardPreviewsEnabled").GetBoolean());
+
+            var column = await client.PostAsJsonAsync("/api/boards/1/columns", new { title = "Todo" });
+            column.EnsureSuccessStatusCode();
+            var columnId = (await column.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetProperty("id").GetInt32();
+            using var created = await McpRequestAsync(client, token, "tools/call",
+                new { name = "card_create", arguments = new { boardId = 1, columnId, title = "Preview card", description = "" } });
+            var id = created.RootElement.GetProperty("result").GetProperty("structuredContent").GetProperty("id").GetInt32();
+            var args = new { name = "card_get", arguments = new { boardId = 1, id } };
+
+            using var tools = await McpRequestAsync(client, token, "tools/list", new { });
+            Assert.Equal(PreviewUri, CardGetDescriptor(tools).GetProperty("_meta").GetProperty("ui").GetProperty("resourceUri").GetString());
+            using var resource = await McpRequestAsync(client, token, "resources/read", new { uri = PreviewUri });
+            var view = resource.RootElement.GetProperty("result").GetProperty("contents")[0];
+            Assert.Equal("text/html;profile=mcp-app", view.GetProperty("mimeType").GetString());
+            Assert.Equal("<html>Card preview</html>", view.GetProperty("text").GetString());
+
+            using var enabled = await McpRequestAsync(client, token, "tools/call", args);
+            var enabledResult = enabled.RootElement.GetProperty("result");
+            var metadata = enabledResult.GetProperty("_meta").GetProperty(PreviewKey);
+            Assert.EndsWith($"/boards/1/card/{id}", metadata.GetProperty("cardUrl").GetString(), StringComparison.Ordinal);
+            Assert.True(metadata.TryGetProperty("cardTypeStyle", out _));
+
+            var update = await client.PutAsJsonAsync("/api/users/me",
+                new { displayName = "Admin", email = "admin@example.test", experimentalFeaturesEnabled = false, mcpCardPreviewsEnabled = false });
+            update.EnsureSuccessStatusCode();
+
+            // A profile client written before this option was added omits the flag.
+            var legacyUpdate = await client.PutAsJsonAsync("/api/users/me",
+                new { displayName = "Updated Admin", email = "admin@example.test", experimentalFeaturesEnabled = false });
+            legacyUpdate.EnsureSuccessStatusCode();
+            var saved = await legacyUpdate.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.False(saved.GetProperty("data").GetProperty("mcpCardPreviewsEnabled").GetBoolean());
+
+            using var optedOutTools = await McpRequestAsync(client, token, "tools/list", new { });
+            Assert.False(CardGetDescriptor(optedOutTools).TryGetProperty("_meta", out _));
+            using var optedOutResource = await McpRequestAsync(client, token, "resources/read", new { uri = PreviewUri });
+            Assert.True(optedOutResource.RootElement.TryGetProperty("error", out _));
+
+            using var disabled = await McpRequestAsync(client, token, "tools/call", args);
+            var disabledResult = disabled.RootElement.GetProperty("result");
+            Assert.False(disabledResult.GetProperty("_meta").GetProperty(PreviewKey).GetProperty("enabled").GetBoolean());
+            Assert.Equal(enabledResult.GetProperty("content").GetRawText(), disabledResult.GetProperty("content").GetRawText());
+            Assert.Equal(enabledResult.GetProperty("structuredContent").GetRawText(), disabledResult.GetProperty("structuredContent").GetRawText());
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    private static JsonElement CardGetDescriptor(JsonDocument response) =>
+        response.RootElement.GetProperty("result").GetProperty("tools").EnumerateArray()
+            .Single(tool => tool.GetProperty("name").GetString() == "card_get");
+
+    private static async Task<JsonDocument> McpRequestAsync(HttpClient client, string token, string method, object args)
+    {
+        using var response = await McpJsonRpcClient.SendRequestAsync(client, method, args, method, token);
+        response.EnsureSuccessStatusCode();
+        return await McpJsonRpcClient.ParseJsonAsync(response);
+    }
+}

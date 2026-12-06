@@ -44,6 +44,8 @@ public sealed class McpToolDispatcher(
         JsonElement ParseSchema(string schema) => McpToolCallHelpers.ParseJson(
             schema.Replace(ToolSchemas.StylePresetCatalogueUrlPlaceholder, encodedCatalogueUrl, StringComparison.Ordinal));
 
+        var cardPreviewMetadata = scope.ServiceProvider.GetRequiredService<McpCardPreview>()
+            .GetToolMetadata(accessContext?.ActorUserId);
         var tools = _toolRegistry.Definitions
             .Where(definition => !definition.RequiresDiagnostics || diagnosticsError is null)
             .Where(definition =>
@@ -55,6 +57,7 @@ public sealed class McpToolDispatcher(
                 Description = definition.Description,
                 InputSchema = ParseSchema(definition.InputSchemaJson),
                 OutputSchema = ParseSchema(definition.OutputSchemaJson),
+                Meta = definition.Name == ToolNames.CardGet ? cardPreviewMetadata : null,
                 Annotations = new ToolAnnotations
                 {
                     ReadOnlyHint = definition.Behaviour.ReadOnly,
@@ -103,7 +106,14 @@ public sealed class McpToolDispatcher(
             return McpToolCallHelpers.CreateErrorCallToolResult("service_error", $"Tool '{request.Name}' is not executable.", 500);
         }
 
-        return await tool.ExecuteAsync(invocationContext, request.Arguments, cancellationToken);
+        var result = await tool.ExecuteAsync(invocationContext, request.Arguments, cancellationToken);
+        if (request.Name == ToolNames.CardGet)
+        {
+            await services.GetRequiredService<McpCardPreview>()
+                .AddResultMetadataAsync(result, actorUserId, request.Arguments);
+        }
+
+        return result;
     }
 
     private bool TryGetAnonymousActorUserId(HttpContext? httpContext, out int actorUserId)

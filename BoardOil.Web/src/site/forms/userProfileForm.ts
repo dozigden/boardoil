@@ -20,6 +20,11 @@ export function createUserProfileForm(profile: OwnUserProfile, save: FormDefinit
         autocomplete: 'email'
       },
       {
+        name: 'mcpCardPreviewsEnabled',
+        label: 'Show card previews in chat',
+        type: 'checkbox'
+      },
+      {
         name: 'experimentalFeaturesEnabled',
         label: 'Enable experimental features',
         type: 'checkbox'
@@ -34,6 +39,7 @@ function profileValues(profile: OwnUserProfile): UserProfileEditModel {
   return {
     displayName: profile.displayName,
     email: profile.email,
-    experimentalFeaturesEnabled: profile.experimentalFeaturesEnabled
+    experimentalFeaturesEnabled: profile.experimentalFeaturesEnabled,
+    mcpCardPreviewsEnabled: profile.mcpCardPreviewsEnabled
   };
 }

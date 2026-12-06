@@ -9,7 +9,7 @@
     "npm": "11.19.0"
   },
   "scripts": {
-    "dev": "npm run sync:third-party-licences && node ./scripts/run-vite-with-version.mjs --port 5173",
+    "dev": "npm run sync:third-party-licences && npm run build:mcp-card-preview && node ./scripts/run-vite-with-version.mjs --port 5173",
     "dev:demo": "npm run sync:third-party-licences && vite --config vite.demo.config.ts --host 0.0.0.0 --port 5174 --strictPort",
     "lint": "node ./scripts/check-api-prefixes.mjs",
     "typecheck": "vue-tsc --noEmit && tsc --noEmit --project tsconfig.e2e.json",
@@ -17,7 +17,8 @@
     "verify-release": "npm run check && npm test",
     "sync:third-party-licences": "node ./scripts/sync-third-party-licences.mjs --publish-public",
     "check": "npm run lint && npm run typecheck && npm run build",
-    "build": "npm run sync:third-party-licences && node ./scripts/run-vite-with-version.mjs build",
+    "build": "npm run sync:third-party-licences && node ./scripts/run-vite-with-version.mjs build && npm run build:mcp-card-preview",
+    "build:mcp-card-preview": "node ./scripts/build-mcp-card-preview.mjs",
     "build:demo": "npm run sync:third-party-licences && vite build --config vite.demo.config.ts",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "preview:demo": "vite preview --config vite.demo.config.ts --host 0.0.0.0 --port 4174",

@@ -56,6 +56,13 @@ public sealed class UserService(
         return ApiResults.Ok();
     }
 
+    public bool AreMcpCardPreviewsEnabled(int actorUserId)
+    {
+        using var scope = scopeFactory.CreateReadOnly();
+
+        return userRepository.Get(actorUserId) is { IsActive: true, McpCardPreviewsDisabled: false };
+    }
+
     public async Task<ApiResult<OwnUserProfileDto>> GetOwnProfileAsync(int actorUserId)
     {
         using var scope = scopeFactory.CreateReadOnly();
@@ -71,13 +78,7 @@ public sealed class UserService(
             return ApiErrors.Forbidden("Client accounts cannot use this endpoint.");
         }
 
-        return new OwnUserProfileDto(
-            user.Id,
-            user.UserName,
-            user.DisplayName,
-            user.Email,
-            user.Role.ToString(),
-            user.ExperimentalFeaturesEnabled);
+        return ToOwnProfile(user);
     }
 
     public async Task<ApiResult<OwnUserProfileDto>> UpdateOwnProfileAsync(int actorUserId, UpdateOwnUserProfileRequest request)
@@ -111,16 +112,25 @@ public sealed class UserService(
         user.DisplayName = request.DisplayName.Trim();
         user.Email = request.Email.Trim();
         user.ExperimentalFeaturesEnabled = request.ExperimentalFeaturesEnabled;
+        if (request.McpCardPreviewsEnabled is { } previewsEnabled)
+        {
+            user.McpCardPreviewsDisabled = !previewsEnabled;
+        }
+
         await scope.SaveChangesAsync();
 
-        return new OwnUserProfileDto(
+        return ToOwnProfile(user);
+    }
+
+    private static OwnUserProfileDto ToOwnProfile(EntityUser user) =>
+        new(
             user.Id,
             user.UserName,
             user.DisplayName,
             user.Email,
             user.Role.ToString(),
-            user.ExperimentalFeaturesEnabled);
-    }
+            user.ExperimentalFeaturesEnabled,
+            !user.McpCardPreviewsDisabled);
 
     private static IReadOnlyList<ValidationError> ValidateDisplayNameAndEmail(string displayName, string email)
     {

@@ -236,11 +236,7 @@ $webScript = @"
 Set-StrictMode -Version Latest
 `$ErrorActionPreference = "Stop"
 Set-Location -LiteralPath "$webDir"
-npm run sync:third-party-licences
-if (-not `$env:VITE_BO_VERSION) {
-    `$env:VITE_BO_VERSION = node -p "require('./package.json').version"
-}
-npm exec vite -- --port 5173
+npm run dev
 "@
 
 Set-Content -LiteralPath $apiScriptPath -Value $apiScript -Encoding UTF8
