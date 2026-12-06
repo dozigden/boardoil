@@ -8,6 +8,7 @@ import { createDemoRealtime } from './demoRealtime';
 import { installDemoTheme } from './demoTheme';
 import { demoRouter } from './router';
 import { useSlickEffectStore } from '../shared/stores/slickEffectStore';
+import 'virtual:boardoil-style-presets.css';
 import '../style.css';
 
 configureBoardApiFactory(createDemoBoardApi);

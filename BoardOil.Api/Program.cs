@@ -172,6 +172,11 @@ app.UseSwaggerUI(options =>
 });
 app.MapGet("/swagger.json", () => Results.Redirect("/swagger/v1/swagger.json"));
 
+app.MapMethods("/style-presets.json", [HttpMethods.Get, HttpMethods.Head], () =>
+    Results.Stream(typeof(Program).Assembly.GetManifestResourceStream("BoardOil.StylePresets.json")!, "application/json"))
+    .AllowAnonymous()
+    .ExcludeFromDescription();
+
 app.MapHealthEndpoints();
 app.MapVersionEndpoints();
 app.MapBoardEndpoints();

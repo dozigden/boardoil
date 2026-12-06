@@ -1,0 +1,14 @@
+[
+  {"presetIndex": 0, "label": "Violet", "light": "#5F3B8A", "dark": "#59417F"},
+  {"presetIndex": 1, "label": "Pink", "light": "#D982B8", "dark": "#8D5377"},
+  {"presetIndex": 2, "label": "Teal", "light": "#4F9EAE", "dark": "#286B78"},
+  {"presetIndex": 3, "label": "Ochre", "light": "#D5A84D", "dark": "#735D32"},
+  {"presetIndex": 4, "label": "Red", "light": "#A93B49", "dark": "#823B47"},
+  {"presetIndex": 5, "label": "Blue", "light": "#7FA5E0", "dark": "#3B5C94"},
+  {"presetIndex": 6, "label": "Orange", "light": "#E2743D", "dark": "#854B32"},
+  {"presetIndex": 7, "label": "Green", "light": "#3B9368", "dark": "#28694C"},
+  {"presetIndex": 8, "label": "Yellow-green", "light": "#91B64A", "dark": "#5F7730"},
+  {"presetIndex": 9, "label": "Warm grey", "light": "#C2B8B1", "dark": "#6F6660"},
+  {"presetIndex": 10, "label": "Yellow", "light": "#E6D45A", "dark": "#756B2D"},
+  {"presetIndex": 11, "label": "Slate grey", "light": "#515966", "dark": "#414A57"}
+]

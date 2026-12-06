@@ -1,6 +1,7 @@
 import { loadEnv } from 'vite';
 import { configDefaults, defineConfig } from 'vitest/config';
 import vue from '@vitejs/plugin-vue';
+import { stylePresetsPlugin } from './scripts/style-presets-plugin.ts';
 import { mcpHelpPlugin } from './scripts/mcp-help-plugin.ts';
 
 function isTruthyEnv(value: string | undefined): boolean {
@@ -46,6 +47,7 @@ export default defineConfig(({ command, mode }) => {
 
   const config = {
     plugins: [
+      stylePresetsPlugin(),
       mcpHelpPlugin(),
       vue({
         template: {
@@ -59,6 +61,7 @@ export default defineConfig(({ command, mode }) => {
       host: '127.0.0.1',
       proxy: {
         '/api': apiProxyTarget,
+        '/style-presets.json': apiProxyTarget,
         '/images': apiProxyTarget,
         '/.well-known': {
           target: oauthProxyTarget,

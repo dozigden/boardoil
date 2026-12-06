@@ -1,4 +1,6 @@
-export const PRESET_TOKEN_COUNT = 12;
+import presets from '../styles/style-presets.json' with { type: 'json' };
+
+export const PRESET_TOKEN_COUNT = presets.length;
 export const DEFAULT_PRESET_INDEX = 2;
 
 export type PresetToken = {
@@ -32,7 +34,7 @@ export function getSlickPresetCssValue(index: unknown): string {
 }
 
 function createPresetTokens(cssVarPrefix: string): PresetToken[] {
-  return Array.from({ length: PRESET_TOKEN_COUNT }, (_, index) => ({
+  return presets.map(({ presetIndex: index }) => ({
     index,
     cssVar: `${cssVarPrefix}-${index}`,
     cssValue: `var(${cssVarPrefix}-${index})`

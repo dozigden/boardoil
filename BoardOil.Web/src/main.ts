@@ -8,6 +8,7 @@ import { installFrontendErrorReporting } from './shared/errors/clientErrorReport
 import { installRouteChunkRecovery } from './shared/routing/routeChunkRecovery';
 import { useThemeStore } from './shared/stores/themeStore';
 import { useSlickEffectStore } from './shared/stores/slickEffectStore';
+import 'virtual:boardoil-style-presets.css';
 import './style.css';
 
 const pinia = createPinia();

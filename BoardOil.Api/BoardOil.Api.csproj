@@ -25,4 +25,22 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <StylePresetGenerator>$(MSBuildProjectDirectory)/../BoardOil.Web/scripts/style-preset-catalogue.mjs</StylePresetGenerator>
+    <StylePresetMaster>$(MSBuildProjectDirectory)/../BoardOil.Web/src/shared/styles/style-presets.json</StylePresetMaster>
+    <StylePresetCatalogue>$(BaseIntermediateOutputPath)$(Configuration)/$(TargetFramework)/style-presets.json</StylePresetCatalogue>
+    <StylePresetCatalogue Condition="'$(PrebuiltStylePresetCatalogue)' != ''">$(PrebuiltStylePresetCatalogue)</StylePresetCatalogue>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="$(StylePresetCatalogue)" LogicalName="BoardOil.StylePresets.json" />
+  </ItemGroup>
+
+  <Target Name="GenerateStylePresetCatalogue" BeforeTargets="PrepareForBuild"
+          Condition="'$(PrebuiltStylePresetCatalogue)' == ''"
+          Inputs="$(StylePresetMaster);$(StylePresetGenerator)" Outputs="$(StylePresetCatalogue)">
+    <MakeDir Directories="$([System.IO.Path]::GetDirectoryName('$(StylePresetCatalogue)'))" />
+    <Exec Command="node &quot;$(StylePresetGenerator)&quot; &quot;$(StylePresetCatalogue)&quot;" />
+  </Target>
+
 </Project>
