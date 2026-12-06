@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using BoardOil.Contracts.Board;
 using BoardOil.Contracts.Card;
@@ -485,7 +486,18 @@ public sealed record CardUpdateInput
 public sealed record CardSearchInput
 {
     public int? BoardId { get; init; }
-    public string Query { get; init; } = string.Empty;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Query
+    {
+        get;
+        init => field = value ?? throw new JsonException("query must be a string.");
+    }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardSearchFilter? Filter
+    {
+        get;
+        init => field = value ?? throw new JsonException("filter must be an object.");
+    }
     public int Offset { get; init; }
     public int Limit { get; init; } = 20;
     public bool Archived { get; init; }

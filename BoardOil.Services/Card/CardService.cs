@@ -7,7 +7,6 @@ using BoardOil.Contracts.Card;
 using BoardOil.Contracts.Common;
 using BoardOil.Data.Abstractions.Board;
 using BoardOil.Data.Abstractions.Card;
-using BoardOil.Data.Abstractions.Column;
 using BoardOil.Data.Abstractions.Image;
 
 namespace BoardOil.Services.Card;
@@ -48,7 +47,7 @@ public sealed class CardService(
         return await CardDtoEnrichment.EnrichAssignedUserImageAsync(card.ToCardDto(), imageRepository);
     }
 
-    public async Task<ApiResult<CardTextSearchResultDto>> SearchCardsByTextAsync(
+    public async Task<ApiResult<CardTextSearchResultDto>> SearchLiveCardsAsync(
         int boardId,
         CardTextSearchRequest request,
         int actorUserId,
@@ -62,7 +61,7 @@ public sealed class CardService(
         }
 
         var validationErrors = new List<ValidationError>();
-        if (string.IsNullOrWhiteSpace(request.Query))
+        if (request.Query is not null && string.IsNullOrWhiteSpace(request.Query))
         {
             validationErrors.Add(new ValidationError("query", "A non-empty search query is required."));
         }
@@ -79,12 +78,59 @@ public sealed class CardService(
             return ApiErrors.ValidationFailed(validationErrors);
         }
 
-        var result = await cardRepository.SearchByTextAsync(
-            boardId, request.Query, request.Offset, request.Limit, cancellationToken);
+        var columnIds = await ResolveFilterIdsAsync(boardId, CardSearchFilterField.Column, request.Filter?.Column, validationErrors, cancellationToken);
+        var tagIds = await ResolveFilterIdsAsync(boardId, CardSearchFilterField.Tag, request.Filter?.Tag, validationErrors, cancellationToken);
+        var slickIds = await ResolveFilterIdsAsync(boardId, CardSearchFilterField.Slick, request.Filter?.Slick, validationErrors, cancellationToken);
+        if (validationErrors.Count > 0)
+        {
+            return ApiErrors.ValidationFailed(validationErrors);
+        }
+
+        var resolved = new ResolvedCardSearchFilter(columnIds, tagIds, slickIds);
+        var result = await cardRepository.SearchLiveCardsAsync(
+            boardId, request.Query, resolved, request.Offset, request.Limit, cancellationToken);
         var cards = result.Cards.Select(card => new CardSearchSummaryDto(
             card.BoardCardId, card.Title, card.ColumnId, card.CardTypeId,
             card.ExternalUrl, card.TagNames, card.SlickName)).ToArray();
         return ApiResults.Ok(new CardTextSearchResultDto(cards, result.TotalCount, request.Offset, request.Limit));
+    }
+
+    private async Task<int[]> ResolveFilterIdsAsync(
+        int boardId, CardSearchFilterField field, IReadOnlyList<CardFilterValue>? values,
+        List<ValidationError> errors, CancellationToken cancellationToken)
+    {
+        if (values is null || values.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = values.Where(value => value.Id.HasValue).Select(value => value.Id!.Value).Distinct().ToArray();
+        var names = values.Where(value => value.Name is not null)
+            .Select(value => value.Name!.Trim().ToUpperInvariant()).Distinct().ToArray();
+        var boardOptions = await cardRepository.FindFilterOptionsAsync(boardId, field, ids, names, cancellationToken);
+        var validIds = boardOptions.Select(option => option.Id).ToHashSet();
+        var byName = boardOptions.ToLookup(option => option.Name.Trim(), option => option.Id, StringComparer.OrdinalIgnoreCase);
+        var resolvedIds = new HashSet<int>();
+        for (var index = 0; index < values.Count; index++)
+        {
+            var value = values[index];
+            if (value.Id is int id && validIds.Contains(id))
+            {
+                resolvedIds.Add(id);
+                continue;
+            }
+            if (value.Name is string name && byName.Contains(name.Trim()))
+            {
+                resolvedIds.UnionWith(byName[name.Trim()]);
+                continue;
+            }
+
+            var display = value.Id?.ToString() ?? $"'{value.Name}'";
+            var fieldName = field.ToString().ToLowerInvariant();
+            errors.Add(new ValidationError($"filter.{fieldName}[{index}]", $"Unknown {fieldName} {display} on this board."));
+        }
+
+        return resolvedIds.ToArray();
     }
 
     public async Task<ApiResult<IReadOnlyList<CardDto>>> SearchCardsAsync(

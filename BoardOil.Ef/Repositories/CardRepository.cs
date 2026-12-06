@@ -1,6 +1,7 @@
 using BoardOil.Abstractions.DataAccess;
 using BoardOil.Data.Abstractions.Card;
 using BoardOil.Data.Abstractions.Entities;
+using BoardOil.Ef.Functions;
 using Microsoft.EntityFrameworkCore;
 using System.Text.RegularExpressions;
 
@@ -79,21 +80,66 @@ public sealed class CardRepository(IAmbientDbContextLocator ambientDbContextLoca
             .ToListAsync();
     }
 
-    public async Task<(IReadOnlyList<CardTextSearchMatch> Cards, int TotalCount)> SearchByTextAsync(
+    public async Task<IReadOnlyList<CardSearchFilterOption>> FindFilterOptionsAsync(
+        int boardId, CardSearchFilterField field, int[] ids, string[] normalisedNames, CancellationToken cancellationToken)
+    {
+        var options = field switch
+        {
+            CardSearchFilterField.Column => DbContext.Columns.Where(column => column.BoardId == boardId)
+                .Select(column => new { column.Id, Name = column.Title, NormalisedName = SqliteStringFunctions.UpperInvariant(column.Title.Trim())! }),
+            CardSearchFilterField.Tag => DbContext.Tags.Where(tag => tag.BoardId == boardId)
+                .Select(tag => new { tag.Id, tag.Name, tag.NormalisedName }),
+            CardSearchFilterField.Slick => DbContext.Slicks.Where(slick => slick.BoardId == boardId)
+                .Select(slick => new { slick.Id, slick.Name, slick.NormalisedName }),
+            _ => throw new ArgumentOutOfRangeException(nameof(field))
+        };
+
+        if (normalisedNames.Length == 0)
+        {
+            options = options.Where(option => ids.Contains(option.Id));
+        }
+        else if (ids.Length == 0)
+        {
+            options = options.Where(option => normalisedNames.Contains(option.NormalisedName));
+        }
+        else
+        {
+            options = options.Where(option => ids.Contains(option.Id) || normalisedNames.Contains(option.NormalisedName));
+        }
+
+        return await options.Select(option => new CardSearchFilterOption(option.Id, option.Name))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<(IReadOnlyList<CardTextSearchMatch> Cards, int TotalCount)> SearchLiveCardsAsync(
         int boardId,
-        string query,
+        string? query,
+        ResolvedCardSearchFilter filter,
         int offset,
         int limit,
         CancellationToken cancellationToken = default)
     {
-        // SQLite's built-in lower/LIKE only case-fold ASCII. EF translates Regex.IsMatch
-        // to its Unicode-aware REGEXP function. Escape the input so search stays literal.
-        var pattern = "(?i)" + Regex.Escape(query);
-        var matches = DbSet.AsNoTracking().Where(card => card.BoardId == boardId &&
-            (card.BoardCardId.ToString().Contains(query) ||
-             Regex.IsMatch(card.Title, pattern) ||
-             Regex.IsMatch(card.Description, pattern) ||
-             (card.ExternalUrl != null && Regex.IsMatch(card.ExternalUrl, pattern))));
+        var matches = DbSet.AsNoTracking().Where(card => card.BoardId == boardId);
+        if (query is not null)
+        {
+            // SQLite lower/LIKE only case-fold ASCII. REGEXP supports Unicode and escaping keeps the match literal.
+            var pattern = "(?i)" + Regex.Escape(query);
+            matches = matches.Where(card => card.BoardCardId.ToString().Contains(query) ||
+                Regex.IsMatch(card.Title, pattern) || Regex.IsMatch(card.Description, pattern) ||
+                (card.ExternalUrl != null && Regex.IsMatch(card.ExternalUrl, pattern)));
+        }
+        if (filter.ColumnIds.Length > 0)
+        {
+            matches = matches.Where(card => filter.ColumnIds.Contains(card.BoardColumnId));
+        }
+        if (filter.TagIds.Length > 0)
+        {
+            matches = matches.Where(card => card.CardTags.Any(link => filter.TagIds.Contains(link.TagId)));
+        }
+        if (filter.SlickIds.Length > 0)
+        {
+            matches = matches.Where(card => card.SlickId.HasValue && filter.SlickIds.Contains(card.SlickId.Value));
+        }
 
         var totalCount = await matches.CountAsync(cancellationToken);
         var cards = await matches

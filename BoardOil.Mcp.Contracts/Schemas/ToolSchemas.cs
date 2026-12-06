@@ -8,11 +8,29 @@ public static partial class ToolSchemas
       "properties": {
         "boardId": { "type": "integer", "minimum": 1 },
         "query": { "type": "string", "minLength": 1, "pattern": "\\S", "description": "Case-insensitive literal substring. Live cards match card number, title, description, or external URL. Archived cards match title or tag name." },
+        "filter": {
+          "type": "object",
+          "description": "Live cards only. Match every active field and the optional text query. Within each list, match any entry. Empty lists apply no restriction. Use positive integer IDs or exact names (column titles), trimmed and case-insensitive. Each entry must exist on this board.",
+          "properties": {
+            "column": { "$ref": "#/$defs/filterList" },
+            "tag": { "$ref": "#/$defs/filterList" },
+            "slick": { "$ref": "#/$defs/filterList" }
+          },
+          "additionalProperties": false
+        },
         "offset": { "type": "integer", "minimum": 0, "default": 0 },
         "limit": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 },
         "archived": { "type": "boolean", "default": false, "description": "Set true to search archived cards; defaults to live cards." }
       },
-      "required": ["boardId", "query"],
+      "$defs": {
+        "filterList": {
+          "type": "array",
+          "items": { "oneOf": [{ "type": "integer", "minimum": 1, "maximum": 2147483647 }, { "type": "string", "pattern": "\\S" }] }
+        }
+      },
+      "required": ["boardId"],
+      "if": { "required": ["archived"], "properties": { "archived": { "const": true } } },
+      "then": { "required": ["query"], "not": { "required": ["filter"] } },
       "additionalProperties": false
     }
     """;

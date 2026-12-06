@@ -15,7 +15,7 @@ public sealed class CardSearchTool(
 {
     public override McpToolDefinition Definition { get; } = new(
         ToolNames.CardSearch,
-        "Search live cards by default, or set archived true to search archived cards. Live search matches card number, title, description, or external URL; archived search matches title or tag name. Matching is a case-insensitive literal substring. Returns paginated summaries; use card_get with the same archived selector for full detail.",
+        "Returns paged cards matching configurable search and filter in board order. Archived flag only supports search text.",
         ToolSchemas.CardSearchInput, ToolSchemas.CardSearchOutput, MachinePatScopes.McpRead,
         ToolDiscoveryOrder.CardSearch, McpToolBehaviours.ReadOnly);
 
@@ -38,14 +38,14 @@ public sealed class CardSearchTool(
             return Failure(accessError);
         }
 
-        var searchValidationErrors = ValidateSearchInput(input);
-        if (searchValidationErrors.Count > 0)
-        {
-            return Failure(searchValidationErrors);
-        }
-
         if (input.Archived)
         {
+            var validationErrors = ValidateArchiveSearch(input);
+            if (validationErrors.Count > 0)
+            {
+                return Failure(validationErrors);
+            }
+
             var archivedResult = await cardArchiveService.GetArchivedCardsAsync(
                 boardId, input.Query, input.Offset, input.Limit, context.ActorUserId);
             if (!archivedResult.Success || archivedResult.Data is null)
@@ -56,8 +56,8 @@ public sealed class CardSearchTool(
             return Success(archivedResult.Data.ToMcp());
         }
 
-        var result = await cardService.SearchCardsByTextAsync(
-            boardId, new CardTextSearchRequest(input.Query, input.Offset, input.Limit), context.ActorUserId, cancellationToken);
+        var result = await cardService.SearchLiveCardsAsync(
+            boardId, new CardTextSearchRequest(input.Query, input.Offset, input.Limit, input.Filter), context.ActorUserId, cancellationToken);
         if (!result.Success || result.Data is null)
         {
             return Failure(result.ToMcpError());
@@ -66,12 +66,17 @@ public sealed class CardSearchTool(
         return Success(result.Data);
     }
 
-    private static IReadOnlyList<ValidationError> ValidateSearchInput(CardSearchInput input)
+    private static IReadOnlyList<ValidationError> ValidateArchiveSearch(CardSearchInput input)
     {
         var validationErrors = new List<ValidationError>();
         if (string.IsNullOrWhiteSpace(input.Query))
         {
             validationErrors.Add(new ValidationError("query", "A non-empty search query is required."));
+        }
+
+        if (input.Filter is not null)
+        {
+            validationErrors.Add(new ValidationError("filter", "Archive search does not support filters."));
         }
 
         if (input.Offset < 0)

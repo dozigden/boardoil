@@ -14,14 +14,14 @@ public sealed class CardServiceAuthorisationTests : TestBaseDb
     private readonly CapturingBoardAuthorisationService _boardAuthorisationService = new();
 
     [Fact]
-    public async Task SearchCardsByTextAsync_WhenPermissionDenied_ShouldCheckBoardAccess()
+    public async Task SearchLiveCardsAsync_WhenPermissionDenied_ShouldCheckBoardAccess()
     {
         // Arrange
         var board = CreateBoard().AddColumn("Todo").AddCard("Secret", "").Build();
         var service = ResolveService<ICardService>();
 
         // Act
-        var result = await service.SearchCardsByTextAsync(board.BoardId, new("Secret"), ActorUserId);
+        var result = await service.SearchLiveCardsAsync(board.BoardId, new("Secret"), ActorUserId);
 
         // Assert
         Assert.False(result.Success);

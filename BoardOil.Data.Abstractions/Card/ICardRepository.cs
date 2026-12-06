@@ -19,6 +19,17 @@ public sealed record CardSearchCriterion(
     CardSearchOperator Operator,
     string Value);
 
+public enum CardSearchFilterField
+{
+    Column,
+    Tag,
+    Slick
+}
+
+public sealed record CardSearchFilterOption(int Id, string Name);
+
+public sealed record ResolvedCardSearchFilter(int[] ColumnIds, int[] TagIds, int[] SlickIds);
+
 public sealed record CardTextSearchMatch(
     int BoardCardId,
     string Title,
@@ -37,5 +48,8 @@ public interface ICardRepository : IRepositoryBase<EntityBoardCard>
     Task<IReadOnlyList<EntityBoardCard>> GetCardsInColumnOrderedAsync(int columnId);
     Task<IReadOnlyList<EntityBoardCard>> GetCardsForColumnsOrderedAsync(IReadOnlyList<int> columnIds);
     Task<IReadOnlyList<EntityBoardCard>> SearchAsync(int boardId, IReadOnlyList<CardSearchCriterion> criteria);
-    Task<(IReadOnlyList<CardTextSearchMatch> Cards, int TotalCount)> SearchByTextAsync(int boardId, string query, int offset, int limit, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<CardSearchFilterOption>> FindFilterOptionsAsync(
+        int boardId, CardSearchFilterField field, int[] ids, string[] normalisedNames, CancellationToken cancellationToken);
+    Task<(IReadOnlyList<CardTextSearchMatch> Cards, int TotalCount)> SearchLiveCardsAsync(
+        int boardId, string? query, ResolvedCardSearchFilter filter, int offset, int limit, CancellationToken cancellationToken = default);
 }

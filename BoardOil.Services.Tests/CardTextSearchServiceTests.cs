@@ -1,5 +1,7 @@
 using BoardOil.Abstractions.Card;
+using BoardOil.Abstractions.DataAccess;
 using BoardOil.Contracts.Card;
+using BoardOil.Data.Abstractions.Card;
 using BoardOil.Data.Abstractions.Entities;
 using BoardOil.Services.Tests.Infrastructure;
 using Xunit;
@@ -30,7 +32,7 @@ public sealed class CardTextSearchServiceTests : TestBaseDb
         var service = ResolveService<ICardService>();
 
         // Act
-        var result = await service.SearchCardsByTextAsync(board.BoardId, new(query), ActorUserId);
+        var result = await service.SearchLiveCardsAsync(board.BoardId, new(query), ActorUserId);
 
         // Assert
         Assert.True(result.Success);
@@ -61,7 +63,7 @@ public sealed class CardTextSearchServiceTests : TestBaseDb
         var service = ResolveService<ICardService>();
 
         // Act
-        var result = await service.SearchCardsByTextAsync(board.BoardId, new(query), ActorUserId);
+        var result = await service.SearchLiveCardsAsync(board.BoardId, new(query), ActorUserId);
 
         // Assert
         Assert.True(result.Success);
@@ -79,7 +81,7 @@ public sealed class CardTextSearchServiceTests : TestBaseDb
         var service = ResolveService<ICardService>();
 
         // Act
-        var result = await service.SearchCardsByTextAsync(board.BoardId, new("Find"), ActorUserId);
+        var result = await service.SearchLiveCardsAsync(board.BoardId, new("Find"), ActorUserId);
 
         // Assert
         Assert.True(result.Success);
@@ -110,7 +112,7 @@ public sealed class CardTextSearchServiceTests : TestBaseDb
         var service = ResolveService<ICardService>();
 
         // Act
-        var result = await service.SearchCardsByTextAsync(board.BoardId, new(query), ActorUserId);
+        var result = await service.SearchLiveCardsAsync(board.BoardId, new(query), ActorUserId);
 
         // Assert
         Assert.True(result.Success);
@@ -138,7 +140,7 @@ public sealed class CardTextSearchServiceTests : TestBaseDb
         var service = ResolveService<ICardService>();
 
         // Act
-        var result = await service.SearchCardsByTextAsync(board.BoardId, new("needle", offset, limit), ActorUserId);
+        var result = await service.SearchLiveCardsAsync(board.BoardId, new("needle", offset, limit), ActorUserId);
 
         // Assert
         Assert.True(result.Success);
@@ -149,7 +151,6 @@ public sealed class CardTextSearchServiceTests : TestBaseDb
     }
 
     [Theory]
-    [InlineData(null, 0, 20, "query")]
     [InlineData("", 0, 20, "query")]
     [InlineData(" \t\n", 0, 20, "query")]
     [InlineData("x", -1, 20, "offset")]
@@ -162,12 +163,93 @@ public sealed class CardTextSearchServiceTests : TestBaseDb
         var service = ResolveService<ICardService>();
 
         // Act
-        var result = await service.SearchCardsByTextAsync(board.BoardId, new(query!, offset, limit), ActorUserId);
+        var result = await service.SearchLiveCardsAsync(board.BoardId, new(query!, offset, limit), ActorUserId);
 
         // Assert
         Assert.False(result.Success);
         Assert.Equal(400, result.StatusCode);
         Assert.Contains(result.ValidationErrors!, error => error.Key == field);
+    }
+
+    [Fact]
+    public async Task Search_ShouldResolveAllMatchingColumnTitlesAndPageFilteredCards()
+    {
+        var board = CreateBoard().AddColumn("7").AddCard("First", "match").AddCard("Unrelated")
+            .AddColumn("Other").AddCard("Outside", "match")
+            .AddColumn("Also seven").AddCard("Second", "match")
+            .AddColumn("Last").AddCard("Third", "match").Build();
+        board.GetColumn("Also seven").Title = "7";
+        await DbContextForArrange.SaveChangesAsync();
+        var filter = new CardSearchFilter { Column = [new(" 7 "), new(board.GetColumn("Last").Id)] };
+        var service = ResolveService<ICardService>();
+
+        var result = await service.SearchLiveCardsAsync(board.BoardId, new("match", 1, 1, filter), ActorUserId);
+
+        Assert.True(result.Success);
+        Assert.Equal(3, result.Data!.TotalCount);
+        Assert.Equal("Second", Assert.Single(result.Data.Cards).Title);
+    }
+
+    [Fact]
+    public async Task ColumnLookup_ShouldReturnOnlyRequestedIdsAndMatchingUnicodeTitlesOnTheBoard()
+    {
+        var board = CreateBoard().AddColumn("Café").AddColumn("CAFÉ").AddColumn("By ID").AddColumn("Unrelated").Build();
+        var other = CreateBoard("Other").AddColumn("Café").Build();
+        var byId = board.GetColumn("By ID").Id;
+        var foreignId = other.GetColumn("Café").Id;
+        using var scope = ResolveService<IDbContextScopeFactory>().CreateReadOnly();
+        var repository = ResolveService<ICardRepository>();
+
+        var options = await repository.FindFilterOptionsAsync(board.BoardId, CardSearchFilterField.Column,
+            [byId, foreignId], ["CAFÉ"], CancellationToken.None);
+
+        int[] expected = [board.GetColumn("Café").Id, board.GetColumn("CAFÉ").Id, byId];
+        Assert.Equal(expected.Order(), options.Select(option => option.Id).Order());
+    }
+
+    [Fact]
+    public async Task Search_ShouldRejectForeignAndUnknownValuesEvenAlongsideValidEntries()
+    {
+        var board = CreateBoard().AddColumn("Todo").AddCard("Card").Build();
+        var foreign = CreateBoard("Other").AddColumn("Foreign").Build();
+        var card = board.GetCard("Todo", "Card");
+        AddContext(card, board.BoardId);
+        await DbContextForArrange.SaveChangesAsync();
+        var foreignId = foreign.GetColumn("Foreign").Id;
+        var filter = new CardSearchFilter
+        {
+            Column = [new("Todo"), new(foreignId)],
+            Tag = [new("Tag-only"), new("Typo")],
+            Slick = [new("Slick-only"), new("Missing")]
+        };
+        var service = ResolveService<ICardService>();
+
+        var result = await service.SearchLiveCardsAsync(board.BoardId, new(Filter: filter), ActorUserId);
+
+        Assert.False(result.Success);
+        Assert.Equal(400, result.StatusCode);
+        var errors = result.ValidationErrors!;
+        Assert.Equal(3, errors.Count);
+        Assert.Contains(foreignId.ToString(), Assert.Single(errors["filter.column[1]"]));
+        Assert.Contains("Typo", Assert.Single(errors["filter.tag[1]"]));
+        Assert.Contains("Missing", Assert.Single(errors["filter.slick[1]"]));
+    }
+
+    [Fact]
+    public async Task Search_WithValidFiltersThatDoNotIntersect_ShouldReturnEmptyPage()
+    {
+        var board = CreateBoard().AddColumn("Todo").AddCard("Tagged")
+            .AddColumn("Done").AddCard("Untagged").Build();
+        AddContext(board.GetCard("Todo", "Tagged"), board.BoardId);
+        await DbContextForArrange.SaveChangesAsync();
+        var filter = new CardSearchFilter { Column = [new("Done")], Tag = [new("Tag-only")] };
+        var service = ResolveService<ICardService>();
+
+        var result = await service.SearchLiveCardsAsync(board.BoardId, new(Filter: filter), ActorUserId);
+
+        Assert.True(result.Success);
+        Assert.Empty(result.Data!.Cards);
+        Assert.Equal(0, result.Data.TotalCount);
     }
 
     private static void AddContext(EntityBoardCard card, int boardId)

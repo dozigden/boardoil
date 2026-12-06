@@ -1,6 +1,7 @@
 namespace BoardOil.Contracts.Card;
 
-public sealed record CardTextSearchRequest(string Query, int Offset = 0, int Limit = 20);
+public sealed record CardTextSearchRequest(
+    string? Query = null, int Offset = 0, int Limit = 20, CardSearchFilter? Filter = null);
 
 public sealed record CardSearchSummaryDto(
     int Id,

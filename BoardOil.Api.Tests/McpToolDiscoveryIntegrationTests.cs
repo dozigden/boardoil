@@ -533,14 +533,17 @@ public sealed class McpToolDiscoveryIntegrationTests : McpIntegrationTestBase
 
         var searchTool = McpJsonRpcClient.GetToolByName(toolsListPayload, ToolNames.CardSearch);
         var searchInput = searchTool.GetProperty("inputSchema");
-        Assert.Equal(["boardId", "query"], searchInput.GetProperty("required").EnumerateArray().Select(p => Assert.IsType<string>(p.GetString())).ToArray());
+        Assert.Equal(["boardId"], searchInput.GetProperty("required").EnumerateArray().Select(p => Assert.IsType<string>(p.GetString())).ToArray());
         Assert.False(searchInput.GetProperty("additionalProperties").GetBoolean());
         var searchInputProperties = searchInput.GetProperty("properties");
-        Assert.Equal(["boardId", "query", "offset", "limit", "archived"], searchInputProperties.EnumerateObject().Select(p => p.Name).ToArray());
+        Assert.Equal(["boardId", "query", "filter", "offset", "limit", "archived"], searchInputProperties.EnumerateObject().Select(p => p.Name).ToArray());
         Assert.Equal(0, searchInputProperties.GetProperty("offset").GetProperty("default").GetInt32());
         Assert.Equal(20, searchInputProperties.GetProperty("limit").GetProperty("default").GetInt32());
         Assert.Equal(100, searchInputProperties.GetProperty("limit").GetProperty("maximum").GetInt32());
         Assert.False(searchInputProperties.GetProperty("archived").GetProperty("default").GetBoolean());
+        var filterId = searchInput.GetProperty("$defs").GetProperty("filterList").GetProperty("items").GetProperty("oneOf")[0];
+        Assert.Equal(1, filterId.GetProperty("minimum").GetInt32());
+        Assert.Equal(int.MaxValue, filterId.GetProperty("maximum").GetInt32());
         var searchOutput = searchTool.GetProperty("outputSchema");
         var searchOutputVariants = searchOutput.GetProperty("anyOf").EnumerateArray().ToArray();
         Assert.Equal(2, searchOutputVariants.Length);

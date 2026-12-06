@@ -51,10 +51,15 @@ internal static class McpToolCallHelpers
         }
         catch (JsonException ex)
         {
-            return (
-                false,
-                default,
-                new McpToolError("validation_failed", $"Invalid tool arguments: {ex.Message}", 400));
+            if (ex.Path?.StartsWith("$.", StringComparison.Ordinal) == true)
+            {
+                var field = ex.Path[2..];
+                var errors = new Dictionary<string, IReadOnlyList<string>> { [field] = [ex.Message] };
+                return (false, default, new McpToolError(
+                    "validation_failed", $"Invalid tool argument {field}: {ex.Message}", 400, errors));
+            }
+
+            return (false, default, new McpToolError("validation_failed", $"Invalid tool arguments: {ex.Message}", 400));
         }
     }
 
