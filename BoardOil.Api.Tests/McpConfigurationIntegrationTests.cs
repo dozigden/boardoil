@@ -264,10 +264,11 @@ public sealed class McpLegacySseConfigurationIntegrationTests : McpIntegrationTe
             initializePayload.RootElement.GetProperty("result").GetProperty("protocolVersion").GetString());
         Assert.Equal(HttpStatusCode.Accepted, initializedPostResponse.StatusCode);
         Assert.Equal(HttpStatusCode.Accepted, toolsListPostResponse.StatusCode);
-        Assert.NotEmpty(toolsListPayload.RootElement
-            .GetProperty("result")
-            .GetProperty("tools")
-            .EnumerateArray());
+        var tagCreate = McpJsonRpcClient.GetToolByName(toolsListPayload, BoardOil.Mcp.Contracts.ToolNames.TagCreate);
+        var presetStyle = tagCreate.GetProperty("inputSchema").GetProperty("properties").GetProperty("style")
+            .GetProperty("oneOf").EnumerateArray().Single(style => style.GetProperty("properties").TryGetProperty("presetIndex", out _));
+        Assert.Contains(new Uri(client.BaseAddress!, "/style-presets.json").AbsoluteUri,
+            presetStyle.GetProperty("properties").GetProperty("presetIndex").GetProperty("description").GetString(), StringComparison.Ordinal);
     }
 
     [Fact]

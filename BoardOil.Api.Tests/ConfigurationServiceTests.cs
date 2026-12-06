@@ -88,6 +88,8 @@ public sealed class ConfigurationServiceTests
     [Theory]
     [InlineData("relative/path", "mcpPublicBaseUrl must be an absolute URL.")]
     [InlineData("ftp://boardoil.example.com", "mcpPublicBaseUrl must use http or https.")]
+    [InlineData("https://test-user@boardoil.example.com", "mcpPublicBaseUrl cannot include a username or password.")]
+    [InlineData("https://test-user:test-password@boardoil.example.com", "mcpPublicBaseUrl cannot include a username or password.")]
     [InlineData("https://boardoil.example.com/?query=value", "mcpPublicBaseUrl cannot include query string or fragment.")]
     public async Task UpdateConfigurationAsync_WithInvalidUrl_ShouldReturnBadRequestAndLeaveStateUnchanged(string url, string message)
     {

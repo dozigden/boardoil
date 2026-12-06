@@ -88,12 +88,20 @@ public static partial class ToolSchemas
     }
     """;
 
-    private const string PresetStyleSchema = """
+    public const string StylePresetCataloguePath = "/style-presets.json";
+    public const string StylePresetCatalogueUrlPlaceholder = "{stylePresetCatalogueUrl}";
+
+    private const string PresetStyleSchema = $$"""
     {
       "type": "object",
       "properties": {
         "styleName": { "const": "presets" },
-        "presetIndex": { "type": "integer", "minimum": 0, "maximum": 11 }
+        "presetIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 11,
+          "description": "Zero-based style preset index. For colour labels and light and dark backgrounds, GET {{StylePresetCatalogueUrlPlaceholder}}"
+        }
       },
       "required": ["styleName", "presetIndex"],
       "additionalProperties": false

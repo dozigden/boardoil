@@ -14,6 +14,7 @@ using BoardOil.Abstractions;
 using BoardOil.Abstractions.Auth;
 using BoardOil.Abstractions.Image;
 using BoardOil.Ef.DependencyInjection;
+using BoardOil.Mcp.Contracts.Schemas;
 using BoardOil.Services.DependencyInjection;
 using BoardOil.Services.Auth;
 using Microsoft.AspNetCore.Authorization;
@@ -172,7 +173,7 @@ app.UseSwaggerUI(options =>
 });
 app.MapGet("/swagger.json", () => Results.Redirect("/swagger/v1/swagger.json"));
 
-app.MapMethods("/style-presets.json", [HttpMethods.Get, HttpMethods.Head], () =>
+app.MapMethods(ToolSchemas.StylePresetCataloguePath, [HttpMethods.Get, HttpMethods.Head], () =>
     Results.Stream(typeof(Program).Assembly.GetManifestResourceStream("BoardOil.StylePresets.json")!, "application/json"))
     .AllowAnonymous()
     .ExcludeFromDescription();

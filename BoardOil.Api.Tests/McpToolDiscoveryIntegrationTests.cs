@@ -1,9 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using BoardOil.Abstractions.DataAccess;
 using BoardOil.Api.Tests.Infrastructure;
 using BoardOil.Contracts.Auth;
+using BoardOil.Data.Abstractions.Entities;
+using BoardOil.Ef;
 using BoardOil.Mcp.Contracts;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace BoardOil.Api.Tests;
@@ -234,6 +238,94 @@ public sealed class McpToolDiscoveryIntegrationTests : McpIntegrationTestBase
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(34, GetToolNames(payload).Length);
+    }
+
+    [Fact]
+    public async Task ToolsList_PresetIndex_ShouldLinkToTheAnonymousCatalogueOnTheRequestHost()
+    {
+        using var client = CreateClient();
+        client.BaseAddress = new Uri("https://boards.example.test:9443");
+        await RegisterInitialAdminAsync(client);
+        var token = await CreateMachinePatAsync(client);
+
+        var url = await GetAdvertisedPresetCatalogueUrlAsync(client, token);
+        Assert.Equal(new Uri(client.BaseAddress, "/style-presets.json"), url);
+
+        using var anonymousClient = CreateClient();
+        using var response = await anonymousClient.GetAsync(url);
+        response.EnsureSuccessStatusCode();
+        Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
+        using var catalogue = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var presets = catalogue.RootElement.GetProperty("presets");
+        Assert.NotEmpty(presets.EnumerateArray());
+        Assert.True(presets[0].TryGetProperty("presetIndex", out _));
+    }
+
+    [Fact]
+    public async Task ToolsList_PresetIndex_ShouldUseTheConfiguredPublicBaseIncludingItsPath()
+    {
+        using var client = CreateClient();
+        await RegisterInitialAdminAsync(client);
+        var token = await CreateMachinePatAsync(client);
+        const string publicBase = "https://public.example.test/board oil/a&b";
+        using var update = await client.PutAsJsonAsync("/api/system/configuration", new UpdateConfigurationRequest(publicBase));
+        update.EnsureSuccessStatusCode();
+
+        var url = await GetAdvertisedPresetCatalogueUrlAsync(client, token);
+
+        Assert.Equal(new Uri(publicBase + "/style-presets.json"), url);
+    }
+
+    [Fact]
+    public async Task ToolsList_WithCredentialsInStoredBaseUrl_ShouldAdvertiseACredentialFreeCatalogueToReadOnlyClients()
+    {
+        using var admin = CreateClient();
+        await RegisterInitialAdminAsync(admin);
+        var token = await CreateMachinePatAsync(admin, [MachinePatScopes.McpRead]);
+        using (var scope = Factory.Services.CreateScope())
+        {
+            await using var db = scope.ServiceProvider.GetRequiredService<IDbContextFactory>().CreateDbContext<BoardOilDbContext>();
+            db.AppSettings.Add(new EntityAppSetting
+            {
+                Key = "mcp_public_base_url",
+                Value = "https://legacy-user:legacy-password@public.example.test:8443/team/"
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var reader = CreateClient();
+        using var response = await McpJsonRpcClient.SendRequestAsync(reader, "tools/list", new { }, "preset-catalogue", token);
+        response.EnsureSuccessStatusCode();
+        using var list = await McpJsonRpcClient.ParseJsonAsync(response);
+
+        var options = McpJsonRpcClient.GetToolByName(list, ToolNames.CardOptionsGet);
+        Assert.Contains("https://public.example.test:8443/team/style-presets.json", options.GetProperty("outputSchema").GetRawText(), StringComparison.Ordinal);
+        var responseJson = list.RootElement.GetRawText();
+        Assert.DoesNotContain("legacy-user", responseJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("legacy-password", responseJson, StringComparison.Ordinal);
+    }
+
+    private static async Task<Uri> GetAdvertisedPresetCatalogueUrlAsync(HttpClient client, string token)
+    {
+        using var response = await McpJsonRpcClient.SendRequestAsync(client, "tools/list", new { }, "preset-catalogue", token);
+        response.EnsureSuccessStatusCode();
+        using var list = await McpJsonRpcClient.ParseJsonAsync(response);
+        var tool = McpJsonRpcClient.GetToolByName(list, ToolNames.TagCreate);
+        var inputStyle = tool.GetProperty("inputSchema").GetProperty("properties").GetProperty("style");
+        var outputStyle = tool.GetProperty("outputSchema").GetProperty("properties").GetProperty("tag")
+            .GetProperty("properties").GetProperty("style");
+
+        static string GetPresetIndexDescription(JsonElement style)
+        {
+            var preset = style.GetProperty("oneOf").EnumerateArray()
+                .Single(variant => variant.GetProperty("properties").TryGetProperty("presetIndex", out _));
+            return Assert.IsType<string>(preset.GetProperty("properties").GetProperty("presetIndex").GetProperty("description").GetString());
+        }
+
+        var description = GetPresetIndexDescription(inputStyle);
+        Assert.Equal(description, GetPresetIndexDescription(outputStyle));
+        var url = Assert.Single(description.Split(' '), word => Uri.IsWellFormedUriString(word, UriKind.Absolute));
+        return new Uri(url, UriKind.Absolute);
     }
 
     [Fact]

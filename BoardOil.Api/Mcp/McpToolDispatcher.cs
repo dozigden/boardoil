@@ -1,7 +1,10 @@
-using BoardOil.Mcp.Contracts;
+using System.Text.Json;
 using BoardOil.Api.Auth;
 using BoardOil.Api.Configuration;
+using BoardOil.Api.OAuth;
 using BoardOil.Contracts.Auth;
+using BoardOil.Mcp.Contracts;
+using BoardOil.Mcp.Contracts.Schemas;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -24,10 +27,23 @@ public sealed class McpToolDispatcher(
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var accessContext = _authorisationService.GetAccessContext(_httpContextAccessor.HttpContext?.User);
+        var httpContext = _httpContextAccessor.HttpContext;
+        var accessContext = _authorisationService.GetAccessContext(httpContext?.User);
         using var scope = _serviceProviderAccessor.ServiceProvider.CreateScope();
         var diagnosticsError = await scope.ServiceProvider.GetRequiredService<McpDiagnosticsAccess>()
             .EnsureAccessAsync(accessContext);
+        var catalogueUrl = ToolSchemas.StylePresetCataloguePath;
+        if (httpContext is not null)
+        {
+            var urls = scope.ServiceProvider.GetRequiredService<OAuthEndpointUrlResolver>();
+            var publicUrl = await urls.ResolveAsync(httpContext.Request, ToolSchemas.StylePresetCataloguePath);
+            catalogueUrl = new Uri(publicUrl, UriKind.Absolute).AbsoluteUri;
+        }
+
+        var encodedCatalogueUrl = JsonEncodedText.Encode(catalogueUrl).ToString();
+        JsonElement ParseSchema(string schema) => McpToolCallHelpers.ParseJson(
+            schema.Replace(ToolSchemas.StylePresetCatalogueUrlPlaceholder, encodedCatalogueUrl, StringComparison.Ordinal));
+
         var tools = _toolRegistry.Definitions
             .Where(definition => !definition.RequiresDiagnostics || diagnosticsError is null)
             .Where(definition =>
@@ -37,8 +53,8 @@ public sealed class McpToolDispatcher(
             {
                 Name = definition.Name,
                 Description = definition.Description,
-                InputSchema = McpToolCallHelpers.ParseJson(definition.InputSchemaJson),
-                OutputSchema = McpToolCallHelpers.ParseJson(definition.OutputSchemaJson),
+                InputSchema = ParseSchema(definition.InputSchemaJson),
+                OutputSchema = ParseSchema(definition.OutputSchemaJson),
                 Annotations = new ToolAnnotations
                 {
                     ReadOnlyHint = definition.Behaviour.ReadOnly,

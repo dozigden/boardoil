@@ -23,7 +23,7 @@ public sealed class ConfigurationService(
     public async Task<ApiResult<ConfigurationDto>> GetConfigurationAsync()
     {
         using var scope = scopeFactory.CreateReadOnly();
-        var mcpPublicBaseUrl = await GetSettingValueAsync(McpPublicBaseUrlKey);
+        var mcpPublicBaseUrl = await ReadMcpPublicBaseUrlAsync();
         var timeZone = await timeZones.GetAsync();
         return CreateConfigurationDto(mcpPublicBaseUrl, timeZone.Data!.SystemTimeZoneId);
     }
@@ -111,15 +111,25 @@ public sealed class ConfigurationService(
     public async Task<string?> GetMcpPublicBaseUrlAsync()
     {
         using var scope = scopeFactory.CreateReadOnly();
-        return await GetSettingValueAsync(McpPublicBaseUrlKey);
+        return await ReadMcpPublicBaseUrlAsync();
     }
 
-    private async Task<string?> GetSettingValueAsync(string key)
+    private async Task<string?> ReadMcpPublicBaseUrlAsync()
     {
-        var setting = await appSettingRepository.GetByKeyAsync(key);
-        return string.IsNullOrWhiteSpace(setting?.Value)
-            ? null
-            : setting.Value.Trim();
+        var setting = await appSettingRepository.GetByKeyAsync(McpPublicBaseUrlKey);
+        var value = setting?.Value?.Trim();
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+        {
+            return null;
+        }
+
+        // Older installations could save credentials in this public URL.
+        if (uri.UserInfo.Length > 0)
+        {
+            return new UriBuilder(uri) { UserName = string.Empty, Password = string.Empty }.Uri.AbsoluteUri.TrimEnd('/');
+        }
+
+        return value;
     }
 
     private ConfigurationDto CreateConfigurationDto(string? mcpPublicBaseUrl, string systemTimeZoneId) =>
@@ -146,6 +156,11 @@ public sealed class ConfigurationService(
         if (uri.Scheme is not ("http" or "https"))
         {
             return (false, null, ApiErrors.BadRequest("mcpPublicBaseUrl must use http or https."));
+        }
+
+        if (uri.UserInfo.Length > 0)
+        {
+            return (false, null, ApiErrors.BadRequest("mcpPublicBaseUrl cannot include a username or password."));
         }
 
         if (!string.IsNullOrWhiteSpace(uri.Query) || !string.IsNullOrWhiteSpace(uri.Fragment))
