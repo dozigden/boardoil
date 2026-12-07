@@ -1,45 +1,47 @@
 import { randomUUID } from 'node:crypto';
 import { authenticatePage, expect, test } from '../fixtures/boardOilTest';
 
-test('experimental features opt-in applies on Save and survives a new session', async ({ api, page }) => {
-  const userName = `experimental-${randomUUID().slice(0, 8)}`;
+test('MCP preview preference applies on Save and survives a new session', async ({ api, page }) => {
+  const userName = `mcp-preview-${randomUUID().slice(0, 8)}`;
   const password = 'ProfilePassword1234!';
   await api.createUser(userName, password);
   await authenticatePage(page, userName, password);
   await page.goto('/user-admin/profile');
-  const experimental = page.getByRole('checkbox', { name: 'Enable experimental features', exact: true });
+  const preview = page.getByRole('region', { name: 'MCP', exact: true })
+    .getByRole('checkbox', { name: 'Show card previews in chat', exact: true });
   const save = page.getByRole('button', { name: 'Save profile', exact: true });
 
-  await test.step('leave an unsaved opt-in and discard it', async () => {
-    await expect(experimental).not.toBeChecked();
+  await test.step('leave an unsaved opt-out and discard it', async () => {
+    await expect(preview).toBeChecked();
+    await expect(page.getByRole('heading', { name: 'Experimental features', exact: true })).toHaveCount(0);
     await expect(save).toBeDisabled();
-    await experimental.check();
+    await preview.uncheck();
     await page.getByRole('link', { name: 'Theme', exact: true }).click();
     await page.getByRole('dialog', { name: 'Discard unsaved changes', exact: true })
       .getByRole('button', { name: 'Discard', exact: true }).click();
+    await expect(page).toHaveURL('/user-admin/theme');
     await page.getByRole('link', { name: 'Profile', exact: true }).click();
-    await expect(experimental).not.toBeChecked();
+    await expect(preview).toBeChecked();
   });
 
-  await test.step('save the opt-in and restore it after signing in again', async () => {
-    await experimental.check();
+  await test.step('save the opt-out and restore it after signing in again', async () => {
+    await preview.uncheck();
     await save.click();
     await expect(save).toBeDisabled();
-    await page.screenshot({ path: test.info().outputPath('experimental-features-profile.png') });
     await page.getByRole('button', { name: 'User menu', exact: true }).click();
     await page.getByRole('button', { name: 'Logout', exact: true }).click();
     await expect(page).toHaveURL(/\/login$/);
     await authenticatePage(page, userName, password);
     await page.goto('/user-admin/profile');
-    await expect(experimental).toBeChecked();
+    await expect(preview).not.toBeChecked();
   });
 
-  await test.step('save an opt-out and retain it on reload', async () => {
-    await experimental.uncheck();
+  await test.step('save an opt-in and retain it on reload', async () => {
+    await preview.check();
     await save.click();
     await expect(save).toBeDisabled();
     await page.reload();
-    await expect(experimental).not.toBeChecked();
+    await expect(preview).toBeChecked();
   });
 });
 

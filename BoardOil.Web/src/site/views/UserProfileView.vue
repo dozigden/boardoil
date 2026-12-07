@@ -55,27 +55,20 @@
         <div class="account-profile-settings">
           <section class="panel panel-stack panel-stack--cozy">
             <FormFields
-              :fields="fields.filter(field => field.name !== 'experimentalFeaturesEnabled')"
+              :fields="fields.filter(field => field.name !== 'mcpCardPreviewsEnabled')"
               :values="values"
               :busy="busy"
               @change="setValue"
             />
           </section>
-          <section class="panel panel-stack panel-stack--cozy" aria-labelledby="experimental-features-heading">
-            <h3 id="experimental-features-heading" class="account-profile-experiments-title">
-              <ExperimentalFeatureIcon :size="20" aria-hidden="true" />
-              Experimental features
-            </h3>
+          <section class="panel panel-stack panel-stack--cozy" aria-labelledby="mcp-settings-heading">
+            <h3 id="mcp-settings-heading" class="account-profile-section-title">MCP</h3>
             <FormFields
-              :fields="fields.filter(field => field.name === 'experimentalFeaturesEnabled')"
+              :fields="fields.filter(field => field.name === 'mcpCardPreviewsEnabled')"
               :values="values"
               :busy="busy"
               @change="setValue"
             />
-            <section class="account-profile-experiments" aria-labelledby="current-experiments-heading">
-              <h4 id="current-experiments-heading">Current experiments</h4>
-              <p>New slick rendering engine.</p>
-            </section>
           </section>
         </div>
       </template>
@@ -105,7 +98,6 @@ import { EllipsisVertical, Trash2, Upload } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { computed, ref, shallowRef, watch } from 'vue';
 import LoadingIndicator from '../../shared/components/LoadingIndicator.vue';
-import ExperimentalFeatureIcon from '../../shared/components/ExperimentalFeatureIcon.vue';
 import FormPage from '../../shared/forms/FormPage.vue';
 import FormFields from '../../shared/forms/FormFields.vue';
 import { createUserProfileForm } from '../forms/userProfileForm';
@@ -213,10 +205,7 @@ function profileSaved() {
 
 <style scoped>
 .account-profile-settings { display: grid; gap: 0.9rem; }
-.account-profile-experiments-title { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 1.1rem; }
-.account-profile-experiments { margin-top: 0.5rem; }
-.account-profile-experiments h4 { margin: 0 0 0.35rem; font-size: 0.9rem; font-weight: 500; color: var(--bo-ink-muted); }
-.account-profile-experiments p { margin: 0; color: var(--bo-ink-muted); }
+.account-profile-section-title { margin: 0; font-size: 1.1rem; }
 .account-profile {
   display: grid;
   gap: 1rem;
