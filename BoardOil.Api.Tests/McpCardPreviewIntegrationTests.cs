@@ -12,6 +12,7 @@ public sealed class McpCardPreviewIntegrationTests : McpIntegrationTestBase
 {
     private const string PreviewUri = "ui://boardoil/card-preview/v1.html";
     private const string PreviewKey = "io.boardoil/cardPreview";
+    private const string WidgetSessionKey = "openai/widgetSessionId";
 
     [Fact]
     public async Task CardPreview_WhenUserOptsOut_ShouldKeepCardGetAndTextResponse()
@@ -29,12 +30,8 @@ public sealed class McpCardPreviewIntegrationTests : McpIntegrationTestBase
             using var profile = JsonDocument.Parse(await client.GetStringAsync("/api/users/me"));
             Assert.True(profile.RootElement.GetProperty("data").GetProperty("mcpCardPreviewsEnabled").GetBoolean());
 
-            var column = await client.PostAsJsonAsync("/api/boards/1/columns", new { title = "Todo" });
-            column.EnsureSuccessStatusCode();
-            var columnId = (await column.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetProperty("id").GetInt32();
-            using var created = await McpRequestAsync(client, token, "tools/call",
-                new { name = "card_create", arguments = new { boardId = 1, columnId, title = "Preview card", description = "" } });
-            var id = created.RootElement.GetProperty("result").GetProperty("structuredContent").GetProperty("id").GetInt32();
+            var columnId = await CreateColumnAsync(client);
+            var id = await CreateCardAsync(client, token, columnId, "Preview card");
             var args = new { name = "card_get", arguments = new { boardId = 1, id } };
 
             using var tools = await McpRequestAsync(client, token, "tools/list", new { });
@@ -43,6 +40,7 @@ public sealed class McpCardPreviewIntegrationTests : McpIntegrationTestBase
             var view = resource.RootElement.GetProperty("result").GetProperty("contents")[0];
             Assert.Equal("text/html;profile=mcp-app", view.GetProperty("mimeType").GetString());
             Assert.Equal("<html>Card preview</html>", view.GetProperty("text").GetString());
+            Assert.Equal(0, view.GetProperty("_meta").GetProperty("openai/widgetMinFrameHeight").GetInt32());
 
             using var enabled = await McpRequestAsync(client, token, "tools/call", args);
             var enabledResult = enabled.RootElement.GetProperty("result");
@@ -68,7 +66,9 @@ public sealed class McpCardPreviewIntegrationTests : McpIntegrationTestBase
 
             using var disabled = await McpRequestAsync(client, token, "tools/call", args);
             var disabledResult = disabled.RootElement.GetProperty("result");
-            Assert.False(disabledResult.GetProperty("_meta").GetProperty(PreviewKey).GetProperty("enabled").GetBoolean());
+            var disabledMeta = disabledResult.GetProperty("_meta");
+            Assert.False(disabledMeta.GetProperty(PreviewKey).GetProperty("enabled").GetBoolean());
+            Assert.False(disabledMeta.TryGetProperty(WidgetSessionKey, out _));
             Assert.Equal(enabledResult.GetProperty("content").GetRawText(), disabledResult.GetProperty("content").GetRawText());
             Assert.Equal(enabledResult.GetProperty("structuredContent").GetRawText(), disabledResult.GetProperty("structuredContent").GetRawText());
         }
@@ -76,6 +76,60 @@ public sealed class McpCardPreviewIntegrationTests : McpIntegrationTestBase
         {
             directory.Delete(recursive: true);
         }
+    }
+
+    [Fact]
+    public async Task CardGet_ShouldReturnAnIndependentWidgetSessionForEachPreview()
+    {
+        var directory = Directory.CreateTempSubdirectory("boardoil-mcp-test-");
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(directory.FullName, "mcp-card-preview.html"), "<html>Card preview</html>");
+            using var files = new PhysicalFileProvider(directory.FullName);
+
+            var client = CreateClient();
+            Factory.Services.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider = files;
+            await RegisterInitialAdminAsync(client);
+            var token = await CreateMachinePatAsync(client);
+            var columnId = await CreateColumnAsync(client);
+            var firstId = await CreateCardAsync(client, token, columnId, "First preview card");
+            var secondId = await CreateCardAsync(client, token, columnId, "Second preview card");
+            var firstArgs = new { name = "card_get", arguments = new { boardId = 1, id = firstId } };
+            var secondArgs = new { name = "card_get", arguments = new { boardId = 1, id = secondId } };
+
+            using var first = await McpRequestAsync(client, token, "tools/call", firstArgs);
+            using var second = await McpRequestAsync(client, token, "tools/call", secondArgs);
+            using var repeated = await McpRequestAsync(client, token, "tools/call", firstArgs);
+
+            var firstSession = GetWidgetSession(first);
+            var secondSession = GetWidgetSession(second);
+            var repeatedSession = GetWidgetSession(repeated);
+            Assert.False(string.IsNullOrWhiteSpace(firstSession));
+            Assert.False(string.IsNullOrWhiteSpace(secondSession));
+            Assert.False(string.IsNullOrWhiteSpace(repeatedSession));
+            Assert.Equal(3, new HashSet<string?> { firstSession, secondSession, repeatedSession }.Count);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    private static string? GetWidgetSession(JsonDocument response) =>
+        response.RootElement.GetProperty("result").GetProperty("_meta").GetProperty(WidgetSessionKey).GetString();
+
+    private static async Task<int> CreateColumnAsync(HttpClient client)
+    {
+        using var column = await client.PostAsJsonAsync("/api/boards/1/columns", new { title = "Todo" });
+        column.EnsureSuccessStatusCode();
+        return (await column.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetProperty("id").GetInt32();
+    }
+
+    private static async Task<int> CreateCardAsync(HttpClient client, string token, int columnId, string title)
+    {
+        using var created = await McpRequestAsync(client, token, "tools/call",
+            new { name = "card_create", arguments = new { boardId = 1, columnId, title, description = "" } });
+        return created.RootElement.GetProperty("result").GetProperty("structuredContent").GetProperty("id").GetInt32();
     }
 
     private static JsonElement CardGetDescriptor(JsonDocument response) =>

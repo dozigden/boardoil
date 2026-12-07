@@ -63,7 +63,12 @@ internal sealed class McpCardPreview(
                     Uri = ResourceUri,
                     MimeType = MimeType,
                     Text = await reader.ReadToEndAsync(cancellationToken),
-                    Meta = new JsonObject { ["ui"] = new JsonObject { ["prefersBorder"] = false } }
+                    Meta = new JsonObject
+                    {
+                        ["ui"] = new JsonObject { ["prefersBorder"] = false },
+                        // Let Codex use the reported height even when the card is shorter than its default minimum.
+                        ["openai/widgetMinFrameHeight"] = 0
+                    }
                 }
             ]
         };
@@ -77,29 +82,33 @@ internal sealed class McpCardPreview(
             return;
         }
 
-        JsonObject metadata;
+        JsonObject? preview = null;
         try
         {
-            metadata = await CreateResultMetadataAsync(actorUserId, arguments, card);
+            preview = await CreateResultMetadataAsync(actorUserId, arguments, card);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogWarning(exception, "Could not prepare the MCP card preview.");
-            metadata = new JsonObject { ["enabled"] = false };
         }
 
         result.Meta ??= new JsonObject();
-        result.Meta[PreviewKey] = metadata;
+        result.Meta[PreviewKey] = preview ?? new JsonObject { ["enabled"] = false };
+        if (preview is not null)
+        {
+            // Codex can replace an earlier preview with a later result that reuses its widget session.
+            result.Meta["openai/widgetSessionId"] = Guid.NewGuid().ToString("N");
+        }
     }
 
-    private async Task<JsonObject> CreateResultMetadataAsync(
+    private async Task<JsonObject?> CreateResultMetadataAsync(
         int actorUserId, IDictionary<string, JsonElement>? arguments, JsonElement card)
     {
         var request = httpContextAccessor.HttpContext?.Request;
         if (request is null || arguments is null || !arguments.TryGetValue("boardId", out var board)
             || !userService.AreMcpCardPreviewsEnabled(actorUserId))
         {
-            return new JsonObject { ["enabled"] = false };
+            return null;
         }
 
         var boardId = board.GetInt32();
