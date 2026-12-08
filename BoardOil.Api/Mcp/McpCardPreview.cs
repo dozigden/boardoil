@@ -23,7 +23,8 @@ internal sealed class McpCardPreview(
     ILogger<McpCardPreview> logger)
 {
     private const string FileName = "mcp-card-preview.html";
-    private const string ResourceUri = "ui://boardoil/card-preview/v1.html";
+    private const string ResourcePath = "ui://boardoil/card-preview.html";
+    private const string ResourceUri = ResourcePath + "?v=1";
     private const string MimeType = "text/html;profile=mcp-app";
     private const string PreviewKey = "io.boardoil/cardPreview";
 
@@ -46,8 +47,7 @@ internal sealed class McpCardPreview(
 
     public async ValueTask<ReadResourceResult> ReadResourceAsync(string? uri, CancellationToken cancellationToken)
     {
-        var file = uri == ResourceUri && CanReadResource() ? FindFile() : null;
-        if (file is null)
+        if (uri is null || uri.Split('?', 2)[0] != ResourcePath || !CanReadResource() || FindFile() is not { } file)
         {
             throw new McpProtocolException("Unknown resource.", McpErrorCode.ResourceNotFound);
         }
@@ -60,7 +60,7 @@ internal sealed class McpCardPreview(
             [
                 new TextResourceContents
                 {
-                    Uri = ResourceUri,
+                    Uri = uri,
                     MimeType = MimeType,
                     Text = await reader.ReadToEndAsync(cancellationToken),
                     Meta = new JsonObject

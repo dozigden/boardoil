@@ -511,11 +511,13 @@ public static partial class ToolSchemas
                 { "$ref": "#/$defs/slick" }
               ]
             },
+            "completedChecklistItemCount": { "type": "integer", "minimum": 0 },
+            "totalChecklistItemCount": { "type": "integer", "minimum": 0 },
             "comments": { "type": "array", "items": { "$ref": "#/$defs/liveComment" } },
             "externalUrl": { "type": ["string", "null"] },
             "attachments": { "type": "array", "items": { "$ref": "#/$defs/attachment" } }
           },
-          "required": ["id", "columnId", "cardTypeId", "cardTypeName", "cardTypeEmoji", "title", "description", "sortKey", "tags", "tagNames", "cardCreatedUtc", "cardUpdatedUtc", "assignedUserId", "assignedUserDisplayName", "slickId", "slick", "comments", "externalUrl", "attachments"],
+          "required": ["id", "columnId", "cardTypeId", "cardTypeName", "cardTypeEmoji", "title", "description", "sortKey", "tags", "tagNames", "cardCreatedUtc", "cardUpdatedUtc", "assignedUserId", "assignedUserDisplayName", "slickId", "slick", "completedChecklistItemCount", "totalChecklistItemCount", "comments", "externalUrl", "attachments"],
           "additionalProperties": false
         },
         {
@@ -542,12 +544,24 @@ public static partial class ToolSchemas
                 { "$ref": "#/$defs/slick" }
               ]
             },
+            "completedChecklistItemCount": { "type": "integer", "minimum": 0 },
+            "totalChecklistItemCount": { "type": "integer", "minimum": 0 },
             "comments": { "type": "array", "items": { "$ref": "#/$defs/archivedComment" } },
             "externalUrl": { "type": ["string", "null"] },
             "archivedAtUtc": { "type": "string", "format": "date-time" },
+            "archivedSlickName": { "type": ["string", "null"] },
+            "archivedSlickStyle": {
+              "type": ["object", "null"],
+              "properties": {
+                "styleName": { "type": "string", "enum": ["presets", "solid"] },
+                "stylePropertiesJson": { "type": "string" }
+              },
+              "required": ["styleName", "stylePropertiesJson"],
+              "additionalProperties": false
+            },
             "attachments": { "type": "array", "items": { "$ref": "#/$defs/attachment" } }
           },
-          "required": ["id", "columnId", "cardTypeId", "cardTypeName", "cardTypeEmoji", "title", "description", "sortKey", "tags", "tagNames", "cardCreatedUtc", "cardUpdatedUtc", "assignedUserId", "assignedUserDisplayName", "slickId", "slick", "comments", "externalUrl", "archivedAtUtc", "attachments"],
+          "required": ["id", "columnId", "cardTypeId", "cardTypeName", "cardTypeEmoji", "title", "description", "sortKey", "tags", "tagNames", "cardCreatedUtc", "cardUpdatedUtc", "assignedUserId", "assignedUserDisplayName", "slickId", "slick", "completedChecklistItemCount", "totalChecklistItemCount", "comments", "externalUrl", "archivedAtUtc", "archivedSlickName", "archivedSlickStyle", "attachments"],
           "additionalProperties": false
         }
       ],

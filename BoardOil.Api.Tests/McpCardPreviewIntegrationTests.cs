@@ -10,7 +10,7 @@ namespace BoardOil.Api.Tests;
 
 public sealed class McpCardPreviewIntegrationTests : McpIntegrationTestBase
 {
-    private const string PreviewUri = "ui://boardoil/card-preview/v1.html";
+    private const string PreviewUri = "ui://boardoil/card-preview.html?v=1";
     private const string PreviewKey = "io.boardoil/cardPreview";
     private const string WidgetSessionKey = "openai/widgetSessionId";
 
@@ -36,14 +36,27 @@ public sealed class McpCardPreviewIntegrationTests : McpIntegrationTestBase
 
             using var tools = await McpRequestAsync(client, token, "tools/list", new { });
             Assert.Equal(PreviewUri, CardGetDescriptor(tools).GetProperty("_meta").GetProperty("ui").GetProperty("resourceUri").GetString());
+            using var list = await McpRequestAsync(client, token, "resources/list", new { });
+            var listed = list.RootElement.GetProperty("result").GetProperty("resources").EnumerateArray();
+            Assert.Contains(listed, resource => resource.GetProperty("uri").GetString() == PreviewUri);
             using var resource = await McpRequestAsync(client, token, "resources/read", new { uri = PreviewUri });
             var view = resource.RootElement.GetProperty("result").GetProperty("contents")[0];
+            Assert.Equal(PreviewUri, view.GetProperty("uri").GetString());
             Assert.Equal("text/html;profile=mcp-app", view.GetProperty("mimeType").GetString());
             Assert.Equal("<html>Card preview</html>", view.GetProperty("text").GetString());
             Assert.Equal(0, view.GetProperty("_meta").GetProperty("openai/widgetMinFrameHeight").GetInt32());
 
+            const string otherRevision = "ui://boardoil/card-preview.html?v=2";
+            using var other = await McpRequestAsync(client, token, "resources/read", new { uri = otherRevision });
+            var otherView = other.RootElement.GetProperty("result").GetProperty("contents")[0];
+            Assert.Equal(otherRevision, otherView.GetProperty("uri").GetString());
+            Assert.Equal(view.GetProperty("text").GetString(), otherView.GetProperty("text").GetString());
+
             using var enabled = await McpRequestAsync(client, token, "tools/call", args);
             var enabledResult = enabled.RootElement.GetProperty("result");
+            var snapshot = enabledResult.GetProperty("structuredContent");
+            Assert.Equal(1, snapshot.GetProperty("completedChecklistItemCount").GetInt32());
+            Assert.Equal(2, snapshot.GetProperty("totalChecklistItemCount").GetInt32());
             var metadata = enabledResult.GetProperty("_meta").GetProperty(PreviewKey);
             Assert.EndsWith($"/boards/1/card/{id}", metadata.GetProperty("cardUrl").GetString(), StringComparison.Ordinal);
             Assert.True(metadata.TryGetProperty("cardTypeStyle", out _));
@@ -128,7 +141,7 @@ public sealed class McpCardPreviewIntegrationTests : McpIntegrationTestBase
     private static async Task<int> CreateCardAsync(HttpClient client, string token, int columnId, string title)
     {
         using var created = await McpRequestAsync(client, token, "tools/call",
-            new { name = "card_create", arguments = new { boardId = 1, columnId, title, description = "" } });
+            new { name = "card_create", arguments = new { boardId = 1, columnId, title, description = "- [x] Done\n- [ ] Open" } });
         return created.RootElement.GetProperty("result").GetProperty("structuredContent").GetProperty("id").GetInt32();
     }
 

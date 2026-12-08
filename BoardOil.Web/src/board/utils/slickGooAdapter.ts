@@ -32,7 +32,8 @@ export function buildSlickGooDescriptors(columns: BoardColumn[], slicksById: Map
   return descriptors;
 }
 
-function resolveSlickGooColour(slick: Slick | undefined, slickId: number): string {
+export function resolveSlickGooColour(slick: Pick<Slick, 'styleName' | 'stylePropertiesJson'> | null | undefined, slickId: number | null): string {
+  const fallback = slickId === null ? '' : hashedSlickColour(slickId);
   if (slick) {
     const styleModel = deserializeStyle(slick);
     if (styleModel.styleName === 'presets') {
@@ -40,7 +41,7 @@ function resolveSlickGooColour(slick: Slick | undefined, slickId: number): strin
     }
 
     const surfaceStyle = getSurfaceStyle(slick, {
-      fallbackBackground: hashedSlickColour(slickId),
+      fallbackBackground: fallback,
       fallbackColor: '#111827',
       fallbackBorderColor: '#000000'
     });
@@ -50,7 +51,7 @@ function resolveSlickGooColour(slick: Slick | undefined, slickId: number): strin
     }
   }
 
-  return hashedSlickColour(slickId);
+  return fallback;
 }
 
 function hashedSlickColour(slickId: number): string {

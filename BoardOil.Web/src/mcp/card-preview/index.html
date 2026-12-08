@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>:root { /* card-preview-palette */ }</style>
   <title>BoardOil card preview</title>
 </head>
 <body>
@@ -14,7 +15,16 @@
         <span class="card-number"></span>
       </header>
       <p class="assignee" hidden></p>
-      <ul class="tags" aria-label="Tags" hidden></ul>
+      <footer hidden>
+        <ul class="tags" aria-label="Tags" hidden></ul>
+        <span class="checklist" role="img" hidden>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+            <path d="m9 12 2 2 4-4"></path>
+          </svg>
+          <span></span>
+        </span>
+      </footer>
     </article>
   </main>
   <!-- card-preview-script -->

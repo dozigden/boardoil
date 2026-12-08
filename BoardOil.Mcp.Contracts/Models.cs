@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using BoardOil.Contracts.Board;
 using BoardOil.Contracts.Card;
 using BoardOil.Contracts.Column;
+using BoardOil.Contracts.Style;
 
 namespace BoardOil.Mcp.Contracts;
 
@@ -103,6 +104,8 @@ public sealed record McpCardSnapshot(
     int? SlickId,
     McpCardSlickSnapshot? Slick,
     IReadOnlyList<McpCardCommentSnapshot> Comments,
+    int CompletedChecklistItemCount,
+    int TotalChecklistItemCount,
     string? ExternalUrl)
 {
     // Loaded by card_get only. Omit on mutation responses rather than imply an empty attachment list.
@@ -137,7 +140,11 @@ public sealed record McpArchivedCardSnapshot(
     string? AssignedUserDisplayName,
     int? SlickId,
     McpCardSlickSnapshot? Slick,
+    string? ArchivedSlickName,
+    StyleDefaultDto? ArchivedSlickStyle,
     IReadOnlyList<McpArchivedCardCommentSnapshot> Comments,
+    int CompletedChecklistItemCount,
+    int TotalChecklistItemCount,
     string? ExternalUrl,
     DateTime ArchivedAtUtc,
     IReadOnlyList<CardAttachmentDto> Attachments);

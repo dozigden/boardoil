@@ -1,6 +1,7 @@
 import cardCss from './cardPreview.css?inline';
 import boardStyleCss from '../../shared/styles/card-tag-styles.css?inline';
-import presets from '../../shared/styles/style-presets.json' with { type: 'json' };
+import { resolveSlickGooColour } from '../../board/utils/slickGooAdapter';
+import type { Slick } from '../../shared/types/boardTypes';
 import { getCardSurfaceClassList, getCardSurfaceStyle } from '../../shared/utils/cardTypeStyles';
 import { getTagPillClassList, getTagPillStyle } from '../../shared/utils/tagStyles';
 import type { StylePresentation } from '../../shared/utils/styleTypes';
@@ -15,6 +16,13 @@ interface CardSnapshot {
   title: string;
   cardTypeEmoji?: string | null;
   assignedUserDisplayName?: string | null;
+  slickId?: number | null;
+  slick?: Pick<Slick, 'name' | 'styleName' | 'stylePropertiesJson'> | null;
+  archivedAtUtc?: string;
+  archivedSlickName?: string | null;
+  archivedSlickStyle?: Pick<Slick, 'styleName' | 'stylePropertiesJson'> | null;
+  completedChecklistItemCount?: number;
+  totalChecklistItemCount?: number;
   tags: PreviewTag[];
 }
 
@@ -47,9 +55,7 @@ interface HostMessage {
 }
 
 const style = document.createElement('style');
-const palette = presets.map(({ presetIndex, light, dark }) =>
-  '  --bo-preset-' + presetIndex + ': light-dark(' + light + ', ' + dark + ');').join('\n');
-style.textContent = cardCss + '\n:root {\n' + palette + '\n}\n' + boardStyleCss;
+style.textContent = cardCss + '\n' + boardStyleCss;
 document.head.append(style);
 
 const root = document.querySelector('main')!;
@@ -59,7 +65,10 @@ const title = card.querySelector('a')!;
 const emoji = card.querySelector('.type-emoji')!;
 const cardNumber = card.querySelector('.card-number')!;
 const assignee = card.querySelector<HTMLParagraphElement>('.assignee')!;
+const footer = card.querySelector('footer')!;
 const tags = card.querySelector('ul')!;
+const progress = card.querySelector<HTMLElement>('.checklist')!;
+const counts = progress.querySelector('span')!;
 
 function render(result: ToolResult) {
   const metadata = result._meta?.['io.boardoil/cardPreview'];
@@ -80,6 +89,21 @@ function render(result: ToolResult) {
   card.className = getCardSurfaceClassList(cardTypeStyle).join(' ');
   card.removeAttribute('style');
   Object.assign(card.style, getCardSurfaceStyle(cardTypeStyle));
+
+  const archived = data.archivedAtUtc !== undefined;
+  const slickName = archived ? data.archivedSlickName : data.slick?.name;
+  const slickColour = archived
+    ? resolveSlickGooColour(data.archivedSlickStyle, null)
+    : resolveSlickGooColour(data.slick, data.slickId ?? null);
+  if (slickColour) {
+    card.style.setProperty('--preview-slick-colour', slickColour);
+    card.classList.add('has-slick');
+  }
+  if (slickName) {
+    card.setAttribute('aria-description', 'Slick: ' + slickName);
+  } else {
+    card.removeAttribute('aria-description');
+  }
 
   title.textContent = data.title;
   title.removeAttribute('href');
@@ -111,6 +135,14 @@ function render(result: ToolResult) {
     return item;
   }));
   tags.hidden = !tags.childElementCount;
+  const { completedChecklistItemCount: completed, totalChecklistItemCount: total } = data;
+  progress.hidden = true;
+  if (total !== undefined && total > 0 && completed !== undefined) {
+    counts.textContent = completed + '/' + total;
+    progress.setAttribute('aria-label', completed + ' of ' + total + ' checklist items complete');
+    progress.hidden = false;
+  }
+  footer.hidden = tags.hidden && progress.hidden;
 }
 
 function showStatus(message: string) {

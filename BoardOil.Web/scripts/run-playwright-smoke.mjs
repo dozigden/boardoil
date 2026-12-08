@@ -95,7 +95,8 @@ async function main() {
 async function runExternalTests(options) {
   console.log(`[e2e] Using external runtime: ${options.baseUrl}`);
   return await runPlaywright(options.playwrightArguments, {
-    BOARDOIL_E2E_BASE_URL: options.baseUrl
+    BOARDOIL_E2E_BASE_URL: options.baseUrl,
+    BOARDOIL_E2E_EXTERNAL_PREVIEW_URL: new URL('/mcp-card-preview.html', options.baseUrl).href
   });
 }
 

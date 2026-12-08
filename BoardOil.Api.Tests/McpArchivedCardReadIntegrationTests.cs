@@ -4,6 +4,7 @@ using System.Text.Json;
 using BoardOil.Api.Tests.Infrastructure;
 using BoardOil.Contracts.Auth;
 using BoardOil.Contracts.Card;
+using BoardOil.Contracts.Slick;
 using BoardOil.Mcp.Contracts;
 using Xunit;
 
@@ -12,6 +13,8 @@ namespace BoardOil.Api.Tests;
 public sealed class McpArchivedCardReadIntegrationTests : McpIntegrationTestBase, IClassFixture<DefaultApiFactoryFixture>
 {
     public McpArchivedCardReadIntegrationTests(DefaultApiFactoryFixture fixture) => UseSharedFactory(fixture);
+
+    private const string CardDescription = "Archived card description\n\n- [ ] Open\n- [x] Done";
 
     [Theory]
     [InlineData(MachinePatScopes.McpRead)]
@@ -73,7 +76,9 @@ public sealed class McpArchivedCardReadIntegrationTests : McpIntegrationTestBase
         var output = McpJsonRpcClient.GetStructuredContent(payload);
         Assert.Equal(card.Id, output.GetProperty("id").GetInt32());
         Assert.Equal(card.Title, output.GetProperty("title").GetString());
-        Assert.Equal("Archived card description", output.GetProperty("description").GetString());
+        Assert.Equal(CardDescription, output.GetProperty("description").GetString());
+        Assert.Equal(1, output.GetProperty("completedChecklistItemCount").GetInt32());
+        Assert.Equal(2, output.GetProperty("totalChecklistItemCount").GetInt32());
         Assert.NotEqual(default, output.GetProperty("archivedAtUtc").GetDateTime());
         var returnedAttachment = Assert.Single(output.GetProperty("attachments").EnumerateArray());
         Assert.Equal(attachment.Id, returnedAttachment.GetProperty("id").GetInt32());
@@ -89,11 +94,41 @@ public sealed class McpArchivedCardReadIntegrationTests : McpIntegrationTestBase
         Assert.False(comment.TryGetProperty("cardId", out _));
     }
 
-    private static async Task<CardDto> CreateCardAsync(HttpClient client, string title, string[] tags)
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CardGet_WhenArchivedSlickIsRecolouredOrDeleted_ShouldReturnCapturedStyle(bool deleteSlick)
+    {
+        var client = CreateClient();
+        await RegisterInitialAdminAsync(client);
+        var token = await CreateMachinePatAsync(client, [MachinePatScopes.McpRead]);
+        var name = $"Slick {Guid.NewGuid():N}";
+        const string originalStyle = """{"presetIndex":7}""";
+        using var created = await client.PostAsJsonAsync("/api/boards/1/slicks",
+            new CreateSlickRequest(name, "presets", originalStyle));
+        created.EnsureSuccessStatusCode();
+        var card = await CreateCardAsync(client, "Archived slick preview", [], name);
+        await ArchiveCardAsync(client, card.Id);
+        var slickUrl = $"/api/boards/1/slicks/{card.SlickId}";
+        using var changed = deleteSlick
+            ? await client.DeleteAsync(slickUrl)
+            : await client.PutAsJsonAsync(slickUrl, new UpdateSlickRequest(name, "presets", """{"presetIndex":4}"""));
+        changed.EnsureSuccessStatusCode();
+
+        using var payload = await CallAsync(client, token, ToolNames.CardGet, new { boardId = 1, id = card.Id, archived = true });
+
+        var output = McpJsonRpcClient.GetStructuredContent(payload);
+        Assert.Equal(name, output.GetProperty("archivedSlickName").GetString());
+        var captured = output.GetProperty("archivedSlickStyle");
+        Assert.Equal("presets", captured.GetProperty("styleName").GetString());
+        Assert.Equal(originalStyle, captured.GetProperty("stylePropertiesJson").GetString());
+    }
+
+    private static async Task<CardDto> CreateCardAsync(HttpClient client, string title, string[] tags, string? slickName = null)
     {
         using var response = await client.PostAsJsonAsync(
             "/api/boards/1/cards",
-            new CreateCardRequest(null, title, "Archived card description", tags));
+            new CreateCardRequest(null, title, CardDescription, tags, SlickName: slickName));
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<ApiEnvelope<CardDto>>())!.Data!;
     }

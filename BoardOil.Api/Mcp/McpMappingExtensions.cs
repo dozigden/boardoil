@@ -51,6 +51,8 @@ public static class McpMappingExtensions
             card.SlickId,
             ResolveSlickSnapshot(card.SlickId, slicksById),
             [],
+            card.CompletedChecklistItemCount,
+            card.TotalChecklistItemCount,
             card.ExternalUrl);
 
     public static McpCardCommentSnapshot ToMcp(this CardCommentDto comment) =>
@@ -87,7 +89,11 @@ public static class McpMappingExtensions
             card.AssignedUserDisplayName,
             card.SlickId,
             ResolveSlickSnapshot(card.SlickId, slicksById),
+            archivedCard.ArchivedSlickName,
+            archivedCard.ArchivedSlickStyle,
             archivedCard.Comments.Select(comment => comment.ToMcp()).ToArray(),
+            card.CompletedChecklistItemCount,
+            card.TotalChecklistItemCount,
             card.ExternalUrl,
             archivedCard.ArchivedAtUtc,
             attachments);
