@@ -2,12 +2,19 @@ import { expect, test } from '../fixtures/boardOilTest';
 
 test('opens the slick announcement on request and keeps the selected effect after refresh', async ({ authenticatedPage: page }) => {
   // The disposable installation creates its users after the announcement migration.
+  let injectUnreadAnnouncement = true;
+  // Chromium can drop the next request when interception is disabled after a one-shot route.
   await page.route('**/api/auth/me', async route => {
+    if (!injectUnreadAnnouncement) {
+      await route.continue();
+      return;
+    }
+    injectUnreadAnnouncement = false;
     const response = await route.fetch();
     const session = await response.json();
     session.data.hasUnreadAnnouncement = true;
     await route.fulfill({ response, json: session });
-  }, { times: 1 });
+  });
   await page.goto('/boards');
   const trigger = page.getByRole('button', { name: 'What’s new?', exact: true });
   const dialog = page.getByRole('dialog', { name: 'What’s New?', exact: true });
