@@ -26,6 +26,7 @@ public sealed class AuthPolicyEndpointMappingTests : ApiFactoryIntegrationTestBa
         // Authenticates a narrowly scoped transfer ticket in the endpoint, not an API identity.
         new("GET", "/api/attachment-transfers/{id:int}/download"),
         new("PUT", "/api/attachment-transfers/{id:int}/upload"),
+        new("GET", "/api/board-package-transfers/download"),
         new("POST", "/api/internal/realtime/board-events")
     ];
 

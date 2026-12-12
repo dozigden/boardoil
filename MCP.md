@@ -100,6 +100,14 @@ Clients that support MCP Apps can show a card preview for `card_get`. **Account 
 
 OAuth credentials are stored and refreshed by the client. You can inspect or revoke a connection under **User settings → Authentication → OAuth** in BoardOil. Use the client's authentication controls to clear its locally stored credentials when necessary.
 
+## Board packages
+
+Call `board_export` with `boardId` to export a board. The call requires authenticated MCP with `mcp:read` and permission to manage the board’s settings. BoardOil returns `url`, `method` (`GET`), `headers.Authorization` using the `BoardOilBoardPackage` scheme, and `expiresAtUtc`. Use the URL and header in an HTTPS client and save the response as a ZIP. Keep the header secret and out of URLs and logs, and avoid forwarding it to another host.
+
+Each download rechecks the originating PAT or OAuth access and the board permission. A ticket allows requests to start for up to two minutes, capped by the credential’s expiry. An admitted request can finish after expiry. BoardOil generates the same package as web export when the download starts, so downloading again can return newer board data. Request a fresh ticket after expiry or a server restart.
+
+The public MCP base URL is also the base of the returned download URL. Configure trusted forwarded headers behind a TLS-terminating proxy, and route the download URL to the same BoardOil instance while preserving its `Authorization` header.
+
 ## Card attachments
 
 - `card_get` includes an `attachments` array of metadata for the live card. File bytes are never included automatically. Mutation responses and board-wide snapshots do not load attachment lists.

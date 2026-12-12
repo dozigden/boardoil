@@ -6,6 +6,7 @@ public static class ToolDiscoveryOrder
     public const int SystemInfoGet = 150;
     public const int BoardList = 200;
     public const int BoardGet = 300;
+    public const int BoardExport = 305;
     public const int BoardCreate = 310;
     public const int BoardUpdate = 325;
     public const int BoardReorder = 330;

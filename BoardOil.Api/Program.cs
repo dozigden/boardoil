@@ -186,6 +186,7 @@ app.MapColumnEndpoints();
 app.MapCardEndpoints();
 app.MapAttachmentEndpoints();
 app.MapAttachmentTransferEndpoints();
+app.MapBoardPackageTransferEndpoints();
 app.MapCardTypeEndpoints();
 app.MapTagEndpoints();
 app.MapSlickEndpoints();

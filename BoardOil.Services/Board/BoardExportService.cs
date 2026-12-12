@@ -44,16 +44,25 @@ public sealed class BoardExportService(
         WriteIndented = true
     };
 
+    public async Task<ApiError?> CheckExportAccessAsync(int boardId, int actorUserId)
+    {
+        using var scope = scopeFactory.CreateReadOnly();
+        if (boardRepository.Get(boardId) is null) { return ApiErrors.NotFound("Board not found."); }
+        if (!await boardAuthorisationService.HasPermissionAsync(boardId, actorUserId, BoardPermission.BoardManageSettings))
+        {
+            return ApiErrors.Forbidden("You do not have permission for this action.");
+        }
+
+        return null;
+    }
+
     public async Task<ApiResult<BoardPackageExportDto>> ExportBoardAsync(int boardId, int actorUserId, string exportedByVersion, CancellationToken cancellationToken = default)
     {
-        using (var accessScope = scopeFactory.CreateReadOnly())
+        if (await CheckExportAccessAsync(boardId, actorUserId) is { } accessError)
         {
-            if (boardRepository.Get(boardId) is null) { return ApiErrors.NotFound("Board not found."); }
-            if (!await boardAuthorisationService.HasPermissionAsync(boardId, actorUserId, BoardPermission.BoardManageSettings))
-            {
-                return ApiErrors.Forbidden("You do not have permission for this action.");
-            }
+            return accessError;
         }
+
         // Track the temporary file before opening the board's consistent read transaction.
         var package = await packages.CreateAsync(cancellationToken);
         try

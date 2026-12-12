@@ -430,6 +430,36 @@ public static partial class ToolSchemas
 
     public static readonly string BoardDeleteOutput = CreateMutationReceiptSchema("deleted", "Board ID from the request.");
 
+    public const string BoardExportInput = """
+    {
+      "type": "object",
+      "properties": {
+        "boardId": { "type": "integer", "minimum": 1 }
+      },
+      "required": ["boardId"],
+      "additionalProperties": false
+    }
+    """;
+
+    public const string BoardExportOutput = """
+    {
+      "type": "object",
+      "properties": {
+        "url": { "type": "string", "format": "uri" },
+        "method": { "type": "string", "enum": ["GET"] },
+        "headers": {
+          "type": "object",
+          "properties": { "Authorization": { "type": "string", "pattern": "^BoardOilBoardPackage ", "description": "Secret download credential. Send it only as a header to the returned URL. Keep it out of logs and URLs." } },
+          "required": ["Authorization"],
+          "additionalProperties": false
+        },
+        "expiresAtUtc": { "type": "string", "format": "date-time" }
+      },
+      "required": ["url", "method", "headers", "expiresAtUtc"],
+      "additionalProperties": false
+    }
+    """;
+
     public const string BoardCreateInput = """
     {
       "type": "object",

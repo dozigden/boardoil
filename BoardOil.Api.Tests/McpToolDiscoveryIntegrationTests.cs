@@ -210,6 +210,7 @@ public sealed class McpToolDiscoveryIntegrationTests : McpIntegrationTestBase
                 ToolNames.SystemInfoGet,
                 ToolNames.BoardList,
                 ToolNames.BoardGet,
+                ToolNames.BoardExport,
                 ToolNames.CardSearch,
                 ToolNames.CardGet,
                 ToolNames.CardOptionsGet,
@@ -237,7 +238,7 @@ public sealed class McpToolDiscoveryIntegrationTests : McpIntegrationTestBase
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(34, GetToolNames(payload).Length);
+        Assert.Equal(35, GetToolNames(payload).Length);
     }
 
     [Fact]
@@ -376,6 +377,7 @@ public sealed class McpToolDiscoveryIntegrationTests : McpIntegrationTestBase
                 ToolNames.SystemInfoGet,
                 ToolNames.BoardList,
                 ToolNames.BoardGet,
+                ToolNames.BoardExport,
                 ToolNames.BoardCreate,
                 ToolNames.BoardUpdate,
                 ToolNames.BoardReorder,
@@ -446,6 +448,11 @@ public sealed class McpToolDiscoveryIntegrationTests : McpIntegrationTestBase
         AssertToolAnnotations(toolsListPayload, ToolNames.IdentityGet, readOnly: true, destructive: false, idempotent: true);
         AssertToolAnnotations(toolsListPayload, ToolNames.BoardList, readOnly: true, destructive: false, idempotent: true);
         AssertToolAnnotations(toolsListPayload, ToolNames.BoardGet, readOnly: true, destructive: false, idempotent: true);
+        AssertToolAnnotations(toolsListPayload, ToolNames.BoardExport, readOnly: true, destructive: false, idempotent: true);
+        var boardExport = McpJsonRpcClient.GetToolByName(toolsListPayload, ToolNames.BoardExport);
+        Assert.Equal("boardId", Assert.Single(boardExport.GetProperty("inputSchema").GetProperty("required").EnumerateArray()).GetString());
+        Assert.Equal("GET", Assert.Single(boardExport.GetProperty("outputSchema").GetProperty("properties")
+            .GetProperty("method").GetProperty("enum").EnumerateArray()).GetString());
         AssertToolAnnotations(toolsListPayload, ToolNames.BoardCreate, readOnly: false, destructive: false, idempotent: false);
         AssertToolAnnotations(toolsListPayload, ToolNames.BoardUpdate, readOnly: false, destructive: true, idempotent: true);
         AssertToolAnnotations(toolsListPayload, ToolNames.BoardReorder, readOnly: false, destructive: false, idempotent: true);

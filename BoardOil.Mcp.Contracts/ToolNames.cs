@@ -5,6 +5,7 @@ public static class ToolNames
     // Canonical names are OpenAI-compatible (^[a-zA-Z0-9_-]+$).
     public const string BoardList = "board_list";
     public const string BoardGet = "board_get";
+    public const string BoardExport = "board_export";
     public const string BoardCreate = "board_create";
     public const string BoardUpdate = "board_update";
     public const string BoardReorder = "board_reorder";

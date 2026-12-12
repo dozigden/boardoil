@@ -187,6 +187,13 @@ public sealed record BoardGetInput
     public int? Id { get; init; }
 }
 
+public sealed record BoardExportInput
+{
+    public int? BoardId { get; init; }
+}
+
+public sealed record BoardExportOutput(string Url, string Method, IReadOnlyDictionary<string, string> Headers, DateTime ExpiresAtUtc);
+
 public sealed record BoardUpdateInput
 {
     public int? BoardId { get; init; }

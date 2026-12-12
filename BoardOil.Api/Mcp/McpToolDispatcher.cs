@@ -48,6 +48,7 @@ public sealed class McpToolDispatcher(
             .GetToolMetadata(accessContext?.ActorUserId);
         var tools = _toolRegistry.Definitions
             .Where(definition => !definition.RequiresDiagnostics || diagnosticsError is null)
+            .Where(definition => _mcpOptions.AuthMode is not McpAuthMode.None || definition.Name != ToolNames.BoardExport)
             .Where(definition =>
                 _mcpOptions.AuthMode is McpAuthMode.None
                 || McpScopeRules.Allows(accessContext?.Scopes, definition.RequiredScope))

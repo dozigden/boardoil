@@ -1060,6 +1060,7 @@ public sealed class OAuthAuthorizationFlowIntegrationTests : AuthAuthorisationIn
                 ToolNames.SystemInfoGet,
                 ToolNames.BoardList,
                 ToolNames.BoardGet,
+                ToolNames.BoardExport,
                 ToolNames.CardSearch,
                 ToolNames.CardGet,
                 ToolNames.CardOptionsGet,
@@ -1115,7 +1116,7 @@ public sealed class OAuthAuthorizationFlowIntegrationTests : AuthAuthorisationIn
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, toolsResponse.StatusCode);
-        Assert.Equal(34, toolsPayload.RootElement
+        Assert.Equal(35, toolsPayload.RootElement
             .GetProperty("result")
             .GetProperty("tools")
             .GetArrayLength());

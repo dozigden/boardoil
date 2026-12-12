@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using BoardOil.Api.Tests.Infrastructure;
+using BoardOil.Mcp.Contracts;
 using Xunit;
 
 namespace BoardOil.Api.Tests;
@@ -60,7 +61,7 @@ public sealed class McpNoAuthConfigurationIntegrationTests : McpIntegrationTestB
     }
 
     [Fact]
-    public async Task ToolsList_WithoutBearerToken_WhenAuthModeNone_ShouldReturnOk()
+    public async Task ToolsList_WithoutBearerToken_WhenAuthModeNone_ShouldOmitBoardExport()
     {
         var client = CreateClient();
 
@@ -71,6 +72,7 @@ public sealed class McpNoAuthConfigurationIntegrationTests : McpIntegrationTestB
         Assert.True(payload.RootElement.TryGetProperty("result", out var result));
         Assert.True(result.TryGetProperty("tools", out var tools));
         Assert.Equal(34, tools.GetArrayLength());
+        Assert.DoesNotContain(tools.EnumerateArray(), tool => tool.GetProperty("name").GetString() == ToolNames.BoardExport);
     }
 
     [Fact]
