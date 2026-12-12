@@ -226,6 +226,7 @@ public sealed record BoardCreateInput
     private bool _descriptionSpecified;
     private int? _sourceBoardId;
     private bool _sourceBoardIdSpecified;
+    private long? _byteLength;
 
     public string? Mode { get; init; } = "normal";
     public string? Name { get; init; }
@@ -248,6 +249,19 @@ public sealed record BoardCreateInput
         }
     }
 
+    public long? ByteLength
+    {
+        get => _byteLength;
+        init
+        {
+            _byteLength = value;
+            ByteLengthSpecified = true;
+        }
+    }
+
+    [JsonIgnore]
+    public bool ByteLengthSpecified { get; private set; }
+
     [JsonIgnore]
     public bool DescriptionSpecified => _descriptionSpecified;
 
@@ -256,6 +270,9 @@ public sealed record BoardCreateInput
 }
 
 public sealed record BoardMutationReceipt(int Id, string Outcome);
+
+public sealed record BoardImportUploadOutput(string Url, string Method, IReadOnlyDictionary<string, string> Headers,
+    long ByteLength, DateTime ExpiresAtUtc);
 
 public sealed record BoardListInput;
 

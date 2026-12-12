@@ -18,6 +18,8 @@ public static class McpServiceCollectionExtensions
         services.AddScoped<McpCardPreview>();
         services.AddScoped<IAttachmentTransferCredentialValidator, AttachmentTransferCredentialValidator>();
         services.AddScoped<BoardPackageDownloadTickets>();
+        services.AddSingleton<BoardPackageUploadTicketStore>();
+        services.AddScoped<BoardPackageUploadTickets>();
         // The MCP SDK logs complete JSON-RPC messages at Trace, including ticket secrets.
         // Apply to every configured rule so category/provider overrides cannot re-enable that output.
         services.PostConfigure<LoggerFilterOptions>(options =>

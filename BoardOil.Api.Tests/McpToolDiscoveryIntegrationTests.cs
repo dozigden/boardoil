@@ -418,7 +418,6 @@ public sealed class McpToolDiscoveryIntegrationTests : McpIntegrationTestBase
 
         foreach (var (toolName, outcome) in new[]
         {
-            (ToolNames.BoardCreate, "created"),
             (ToolNames.BoardUpdate, "updated"),
             (ToolNames.BoardReorder, "reordered"),
             (ToolNames.BoardDelete, "deleted"),

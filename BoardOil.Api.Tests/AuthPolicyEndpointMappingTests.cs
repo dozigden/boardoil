@@ -27,6 +27,7 @@ public sealed class AuthPolicyEndpointMappingTests : ApiFactoryIntegrationTestBa
         new("GET", "/api/attachment-transfers/{id:int}/download"),
         new("PUT", "/api/attachment-transfers/{id:int}/upload"),
         new("GET", "/api/board-package-transfers/download"),
+        new("PUT", "/api/board-package-transfers/upload"),
         new("POST", "/api/internal/realtime/board-events")
     ];
 

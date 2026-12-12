@@ -155,7 +155,12 @@ public sealed class McpBoardCreateIntegrationTests : McpIntegrationTestBase, ICl
     [InlineData("{}", "name")]
     [InlineData("{\"name\":null}", "name")]
     [InlineData("{\"name\":\"New\",\"mode\":null}", "mode")]
-    [InlineData("{\"name\":\"New\",\"mode\":\"import\"}", "mode")]
+    [InlineData("{\"name\":\"New\",\"mode\":\"import\"}", "byteLength")]
+    [InlineData("{\"mode\":\"import\",\"byteLength\":0}", "byteLength")]
+    [InlineData("{\"mode\":\"import\",\"byteLength\":5,\"sourceBoardId\":1}", "sourceBoardId")]
+    [InlineData("{\"mode\":\"import\",\"byteLength\":5,\"description\":\"Board description\"}", "description")]
+    [InlineData("{\"name\":\"New\",\"byteLength\":5}", "byteLength")]
+    [InlineData("{\"mode\":\"clone\",\"name\":\"New\",\"sourceBoardId\":1,\"byteLength\":null}", "byteLength")]
     [InlineData("{\"name\":\"New\",\"sourceBoardId\":1}", "sourceBoardId")]
     [InlineData("{\"name\":\"New\",\"sourceBoardId\":null}", "sourceBoardId")]
     [InlineData("{\"name\":\"New\",\"mode\":\"normal\",\"sourceBoardId\":1}", "sourceBoardId")]
@@ -214,7 +219,7 @@ public sealed class McpBoardCreateIntegrationTests : McpIntegrationTestBase, ICl
     }
 
     [Fact]
-    public async Task Discovery_ShouldAdvertiseNormalAndCloneModesWithSharedCreatedReceipt()
+    public async Task Discovery_ShouldAdvertiseImportAlongsideNormalAndCloneCreation()
     {
         var client = CreateClient();
         await RegisterInitialAdminAsync(client);
@@ -227,22 +232,36 @@ public sealed class McpBoardCreateIntegrationTests : McpIntegrationTestBase, ICl
         var tool = McpJsonRpcClient.GetToolByName(payload, "board_create");
         var input = tool.GetProperty("inputSchema");
         var properties = input.GetProperty("properties");
-        Assert.Equal(["mode", "name", "description", "sourceBoardId"], properties.EnumerateObject().Select(property => property.Name));
-        Assert.Equal(["name"], input.GetProperty("required").EnumerateArray().Select(value => value.GetString()));
+        Assert.Equal(["mode", "name", "description", "sourceBoardId", "byteLength"], properties.EnumerateObject().Select(property => property.Name));
         Assert.False(input.GetProperty("additionalProperties").GetBoolean());
-        Assert.Equal(["normal", "clone"], properties.GetProperty("mode").GetProperty("enum").EnumerateArray().Select(value => value.GetString()));
+        Assert.Equal(["normal", "clone", "import"], properties.GetProperty("mode").GetProperty("enum").EnumerateArray().Select(value => value.GetString()));
         Assert.Equal("normal", properties.GetProperty("mode").GetProperty("default").GetString());
         Assert.Equal("string", properties.GetProperty("description").GetProperty("type").GetString());
         var variants = input.GetProperty("oneOf").EnumerateArray().ToArray();
-        Assert.Equal(2, variants.Length);
-        Assert.Equal("normal", variants[0].GetProperty("properties").GetProperty("mode").GetProperty("const").GetString());
-        Assert.Equal(["sourceBoardId"], variants[0].GetProperty("not").GetProperty("required").EnumerateArray().Select(value => value.GetString()));
-        Assert.Equal("clone", variants[1].GetProperty("properties").GetProperty("mode").GetProperty("const").GetString());
-        Assert.Equal(["mode", "sourceBoardId"], variants[1].GetProperty("required").EnumerateArray().Select(value => value.GetString()));
+        Assert.Collection(variants,
+            normal => Assert.Equal(["name"], RequiredFields(normal)),
+            clone => Assert.Equal(["mode", "name", "sourceBoardId"], RequiredFields(clone)),
+            import => Assert.Equal(["mode", "byteLength"], RequiredFields(import)));
+
         var output = tool.GetProperty("outputSchema");
-        Assert.Equal(["id", "outcome"], output.GetProperty("required").EnumerateArray().Select(value => value.GetString()));
-        Assert.Equal(["created"], output.GetProperty("properties").GetProperty("outcome").GetProperty("enum").EnumerateArray().Select(value => value.GetString()));
+        Assert.Equal("object", output.GetProperty("type").GetString());
+        Assert.Collection(output.GetProperty("oneOf").EnumerateArray(),
+            receipt =>
+            {
+                Assert.False(receipt.GetProperty("additionalProperties").GetBoolean());
+                Assert.Equal(["id", "outcome"], RequiredFields(receipt));
+                Assert.Equal(1, receipt.GetProperty("properties").GetProperty("id").GetProperty("minimum").GetInt32());
+                Assert.Equal(["created"], receipt.GetProperty("properties").GetProperty("outcome").GetProperty("enum").EnumerateArray().Select(value => value.GetString()));
+            },
+            ticket =>
+            {
+                Assert.Equal(["url", "method", "headers", "byteLength", "expiresAtUtc"], RequiredFields(ticket));
+                Assert.Equal(["PUT"], ticket.GetProperty("properties").GetProperty("method").GetProperty("enum").EnumerateArray().Select(value => value.GetString()));
+            });
     }
+
+    private static IEnumerable<string?> RequiredFields(JsonElement schema) =>
+        schema.GetProperty("required").EnumerateArray().Select(value => value.GetString());
 
     private BoardOilDbContext CreateDbContext() => Factory.Services.GetRequiredService<IDbContextFactory>().CreateDbContext<BoardOilDbContext>();
 

@@ -106,7 +106,11 @@ Call `board_export` with `boardId` to export a board. The call requires authenti
 
 Each download rechecks the originating PAT or OAuth access and the board permission. A ticket allows requests to start for up to two minutes, capped by the credential’s expiry. An admitted request can finish after expiry. BoardOil generates the same package as web export when the download starts, so downloading again can return newer board data. Request a fresh ticket after expiry or a server restart.
 
-The public MCP base URL is also the base of the returned download URL. Configure trusted forwarded headers behind a TLS-terminating proxy, and route the download URL to the same BoardOil instance while preserving its `Authorization` header.
+The public MCP base URL is also the base of the returned transfer URLs. Configure trusted forwarded headers behind a TLS-terminating proxy, and route transfer URLs to the same BoardOil instance while preserving its `Authorization` header.
+
+To import, call `board_create` with `mode: "import"`, the ZIP’s exact `byteLength`, and an optional `name` override. This requires authenticated MCP with `mcp:write`. BoardOil returns a two-minute HTTPS `PUT` ticket, capped by the credential’s expiry. Send the raw ZIP with the returned headers and the exact `Content-Length`. Deployment upload limits still apply.
+
+The upload runs the same importer as the web UI and returns HTTP 201 with `id` and `outcome: "created"`, or the import validation error. A ticket permits one admitted upload attempt. Request a fresh ticket after expiry, a server restart, or a failed attempt. Each successful import with a fresh ticket creates a board, even if its name matches an existing board.
 
 ## Card attachments
 

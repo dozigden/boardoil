@@ -46,6 +46,8 @@ public sealed record ImportBoardPackageRequest(
     string? Name,
     Stream PackageContent)
 {
+    public long? DeclaredByteLength { get; init; }
+
     public ImportBoardPackageRequest(string? name, byte[] packageContent)
         : this(name, new MemoryStream(packageContent, writable: false)) { }
 }

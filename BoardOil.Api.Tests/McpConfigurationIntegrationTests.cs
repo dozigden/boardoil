@@ -61,7 +61,7 @@ public sealed class McpNoAuthConfigurationIntegrationTests : McpIntegrationTestB
     }
 
     [Fact]
-    public async Task ToolsList_WithoutBearerToken_WhenAuthModeNone_ShouldOmitBoardExport()
+    public async Task ToolsList_WithoutBearerToken_WhenAuthModeNone_ShouldOmitBoardPackageTransfers()
     {
         var client = CreateClient();
 
@@ -73,6 +73,9 @@ public sealed class McpNoAuthConfigurationIntegrationTests : McpIntegrationTestB
         Assert.True(result.TryGetProperty("tools", out var tools));
         Assert.Equal(34, tools.GetArrayLength());
         Assert.DoesNotContain(tools.EnumerateArray(), tool => tool.GetProperty("name").GetString() == ToolNames.BoardExport);
+        var boardCreate = McpJsonRpcClient.GetToolByName(payload, ToolNames.BoardCreate);
+        var modes = boardCreate.GetProperty("inputSchema").GetProperty("properties").GetProperty("mode").GetProperty("enum");
+        Assert.Equal(["normal", "clone"], modes.EnumerateArray().Select(mode => mode.GetString()));
     }
 
     [Fact]

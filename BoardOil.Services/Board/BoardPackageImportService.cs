@@ -13,7 +13,8 @@ public sealed class BoardPackageImportService(
     BoardPackageAttachmentImporter attachmentImporter,
     BoardPackageStorageService packages) : IBoardPackageImportService
 {
-    public async Task<ApiResult<BoardDto>> ImportBoardPackageAsync(ImportBoardPackageRequest request, int actorUserId, CancellationToken cancellationToken = default)
+    public async Task<ApiResult<BoardDto>> ImportBoardPackageAsync(ImportBoardPackageRequest request, int actorUserId,
+        CancellationToken cancellationToken = default, Func<CancellationToken, Task<ApiError?>>? validateBeforeCreate = null)
     {
         if (request.PackageContent is null || !request.PackageContent.CanRead)
         {
@@ -24,6 +25,11 @@ public sealed class BoardPackageImportService(
         try
         {
             await request.PackageContent.CopyToAsync(package, cancellationToken);
+            if (request.DeclaredByteLength is { } declaredLength && package.Length != declaredLength)
+            {
+                return ApiErrors.ValidationFailed([new ValidationError("content", "The upload must match the declared byte length.")]);
+            }
+
             package.Position = 0;
             var readPackageResult = importReader.TryReadBoardPackage(package);
             if (readPackageResult.Error is not null)
@@ -43,6 +49,11 @@ public sealed class BoardPackageImportService(
             if (planResult.Error is not null)
             {
                 return planResult.Error;
+            }
+
+            if (validateBeforeCreate is not null && await validateBeforeCreate(cancellationToken) is { } accessError)
+            {
+                return accessError;
             }
 
             package.Position = 0;
