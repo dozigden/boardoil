@@ -3,6 +3,21 @@ ARG BO_CHANNEL=dev
 ARG BO_BUILD=local
 ARG BO_COMMIT=unknown
 
+FROM mcr.microsoft.com/dotnet/sdk:10.0-noble AS backend-restore
+COPY scripts/refresh-container-trust.sh /usr/local/bin/refresh-container-trust
+RUN sh /usr/local/bin/refresh-container-trust
+WORKDIR /src
+COPY Directory.Build.props ./
+COPY BoardOil.Api/ BoardOil.Api/
+COPY BoardOil.Abstractions/ BoardOil.Abstractions/
+COPY BoardOil.Data.Abstractions/ BoardOil.Data.Abstractions/
+COPY BoardOil.Contracts/ BoardOil.Contracts/
+COPY BoardOil.Services/ BoardOil.Services/
+COPY BoardOil.TasksMd/ BoardOil.TasksMd/
+COPY BoardOil.Ef/ BoardOil.Ef/
+COPY BoardOil.Mcp.Contracts/ BoardOil.Mcp.Contracts/
+RUN dotnet restore BoardOil.Api/BoardOil.Api.csproj --locked-mode
+
 FROM node:24.22.1-bookworm-slim AS frontend-build
 COPY scripts/refresh-container-trust.sh /usr/local/bin/refresh-container-trust
 RUN sh /usr/local/bin/refresh-container-trust
@@ -20,22 +35,11 @@ ENV VITE_BO_VERSION=$BO_VERSION
 ENV VITE_BO_CHANNEL=$BO_CHANNEL
 ENV VITE_BO_BUILD=$BO_BUILD
 ENV VITE_BO_COMMIT=$BO_COMMIT
-RUN npm run build
+COPY --from=backend-restore /src/BoardOil.Api/packages.lock.json /src/BoardOil.Api/packages.lock.json
+RUN --mount=type=bind,from=backend-restore,source=/root/.nuget/packages,target=/root/.nuget/packages \
+    npm run sync:third-party-licences -- --strict && npm run build
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0-noble AS backend-build
-COPY scripts/refresh-container-trust.sh /usr/local/bin/refresh-container-trust
-RUN sh /usr/local/bin/refresh-container-trust
-WORKDIR /src
-COPY Directory.Build.props ./
-COPY BoardOil.Api/ BoardOil.Api/
-COPY BoardOil.Abstractions/ BoardOil.Abstractions/
-COPY BoardOil.Data.Abstractions/ BoardOil.Data.Abstractions/
-COPY BoardOil.Contracts/ BoardOil.Contracts/
-COPY BoardOil.Services/ BoardOil.Services/
-COPY BoardOil.TasksMd/ BoardOil.TasksMd/
-COPY BoardOil.Ef/ BoardOil.Ef/
-COPY BoardOil.Mcp.Contracts/ BoardOil.Mcp.Contracts/
-RUN dotnet restore BoardOil.Api/BoardOil.Api.csproj --locked-mode
+FROM backend-restore AS backend-build
 ARG TARGETARCH
 COPY --from=frontend-build /src/BoardOil.Web/dist/style-presets.json /tmp/style-presets.json
 RUN dotnet publish BoardOil.Api/BoardOil.Api.csproj -c Release --arch "$TARGETARCH" \
