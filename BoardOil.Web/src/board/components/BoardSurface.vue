@@ -1,7 +1,20 @@
 <template>
   <div class="board-viewport">
-    <section class="board" :class="{ 'board--liquid': slickEffect === 'liquid' }" :ref="setBoardRef">
-      <div v-for="column in renderedColumns" :key="column.id" class="column-stack">
+    <section
+      class="board"
+      :class="{ 'board--liquid': slickEffect === 'liquid' }"
+      :ref="setBoardRef"
+      @touchstart.passive="touchDrag.onTouchStart"
+      @touchmove="touchDrag.onTouchMove"
+      @touchend="touchDrag.onTouchEnd"
+      @touchcancel="touchDrag.cancelGesture"
+      @contextmenu="touchDrag.onContextMenu"
+      @dragstart.capture="touchDrag.onNativeDragStart"
+      @dragover.capture="trackMouseDrag"
+      @dragleave="stopMouseScrollOnLeave"
+      @drop.capture="dragAutoScroll.stop"
+    >
+      <div v-for="column in renderedColumns" :key="column.id" class="column-stack" :data-drop-column-id="column.id">
         <article
           class="column"
           :aria-label="`${column.title} column`"
@@ -59,7 +72,10 @@
             <Card
               v-for="(card, cardIndex) in column.cards"
               :key="card.id"
-              :class="motion.resolveCardBoundaryClass(column.cards, cardIndex)"
+              :class="[
+                motion.resolveCardBoundaryClass(column.cards, cardIndex),
+                { 'board-card--lifted': touchPreview?.cardId === card.id }
+              ]"
               :removing="motion.isRemovingCard(card.id)"
               :board-id="boardId"
               :card="card"
@@ -72,7 +88,7 @@
               :selected="isCardSelected(card.id)"
               :selected-count="selectedCardCount"
               @start-drag="onCardDragStart"
-              @end-drag="onCardDragEnd"
+              @end-drag="endMouseDrag"
               @dragover.prevent.stop="(event: DragEvent) => onCardDragOver(column.id, card.id, event)"
               @drop.prevent.stop="(event: DragEvent) => onCardDrop(column.id, card.id, event)"
               @edit-card="editCard"
@@ -95,6 +111,20 @@
       </div>
       <div :ref="motion.setMovementLayerRef" class="card-motion-layer" aria-hidden="true" inert />
     </section>
+    <Card
+      v-if="touchPreview && previewCard"
+      class="board-touch-drag-preview"
+      data-testid="board-touch-drag-preview"
+      :style="{ left: touchPreview.left + 'px', top: touchPreview.top + 'px', width: touchPreview.width + 'px' }"
+      :board-id="boardId"
+      :column-id="touchPreview.columnId"
+      :card="previewCard"
+      :thumbnail-attachment="cardAttachmentThumbnailStore.getForCard(previewCard.id)"
+      :selected="isCardSelected(previewCard.id)"
+      :interactive="false"
+      aria-hidden="true"
+      inert
+    />
     <SlickGooLayer
       v-if="boardElement"
       :board="boardElement"
@@ -132,6 +162,8 @@ import SlickGooLayer from './SlickGooLayer.vue';
 import { useSlickEffectStore } from '../../shared/stores/slickEffectStore';
 import SelectionBridgeLayer from './SelectionBridgeLayer.vue';
 import { useBoardCardDragDrop } from '../composables/useBoardCardDragDrop';
+import { findDropColumn, useBoardDragAutoScroll, type DragPosition } from '../composables/useBoardDragAutoScroll';
+import { useBoardTouchDrag } from '../composables/useBoardTouchDrag';
 import { useBoardInlineCreation } from '../composables/useBoardInlineCreation';
 import { useBoardColumnClipping } from '../composables/useBoardColumnClipping';
 import { useBoardMotion } from '../composables/useBoardMotion';
@@ -223,6 +255,7 @@ const interactiveColumns = computed(() => renderedColumns.value.map(column => ({
   ...column, cards: column.cards.filter(card => !motion.isRemovingCard(card.id))
 })));
 const {
+  draggingCardId,
   onCardDragStart,
   onCardDragEnd,
   onCardDragOver,
@@ -231,6 +264,8 @@ const {
   onColumnTailDrop,
   handleColumnDragOver,
   handleColumnDrop,
+  updateDropPointAt,
+  dropAtActivePoint,
   isDropPoint,
   isDropAtColumnStart,
   resolveCardDropIndicator,
@@ -243,6 +278,58 @@ const {
   props.dropSelectedCards,
   handleCrossColumnDrop
 );
+
+const dragAutoScroll = useBoardDragAutoScroll(boardElement, updateDropPosition);
+const touchDrag = useBoardTouchDrag({
+  start(cardId, columnId) {
+    if (draggingCardId.value !== null) return false;
+    onCardDragStart(cardId, columnId);
+    return draggingCardId.value === cardId;
+  },
+  updateDropPoint: updateDropPosition,
+  trackAutoScroll: dragAutoScroll.track,
+  stopAutoScroll: dragAutoScroll.stop,
+  drop: dropAtActivePoint,
+  cancel: onCardDragEnd
+});
+const { preview: touchPreview } = touchDrag;
+const previewCard = computed(() => {
+  const preview = touchPreview.value;
+  if (!preview) return undefined;
+  return interactiveColumns.value.find(column => column.id === preview.columnId)
+    ?.cards.find(card => card.id === preview.cardId);
+});
+
+function updateDropPosition(position: DragPosition) {
+  updateDropPointAt(findDropColumn(boardElement.value, position), position.y);
+}
+
+function trackMouseDrag(event: DragEvent) {
+  if (draggingCardId.value !== null) dragAutoScroll.track({ x: event.clientX, y: event.clientY });
+}
+
+function stopMouseScrollOnLeave(event: DragEvent) {
+  const board = boardElement.value;
+  if (!board) return;
+  if (event.relatedTarget instanceof Node && board.contains(event.relatedTarget)) return;
+
+  const { left, right, top, bottom } = board.getBoundingClientRect();
+  if (event.relatedTarget || event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
+    dragAutoScroll.stop();
+  }
+}
+
+function endMouseDrag() {
+  dragAutoScroll.stop();
+  onCardDragEnd();
+}
+
+function resetInteraction() {
+  touchDrag.cancelGesture();
+  clearDragInteraction();
+}
+
+watch(() => props.boardId, resetInteraction);
 
 function setBoardRef(element: unknown) {
   boardElement.value = element instanceof HTMLElement ? element : null;
@@ -296,7 +383,7 @@ function getVisibleCardIds(columnId?: number) {
     .flatMap(column => column.cards.map(card => card.id));
 }
 
-defineExpose({ resetInteraction: clearDragInteraction, getVisibleCardIds });
+defineExpose({ resetInteraction, getVisibleCardIds });
 </script>
 
 <style scoped>
@@ -330,6 +417,27 @@ defineExpose({ resetInteraction: clearDragInteraction, getVisibleCardIds });
   scroll-padding-inline: var(--bo-board-scroll-inline-padding, 0);
   padding-bottom: 0;
   flex: 1;
+}
+
+@media (any-pointer: coarse) {
+  .board :deep([data-card-id][draggable="true"]) {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+}
+
+.board-card--lifted {
+  opacity: 0.45;
+}
+
+.board-touch-drag-preview {
+  position: fixed;
+  box-sizing: border-box;
+  z-index: 10;
+  pointer-events: none;
+  transform: translateY(-10px) scale(1.02);
+  outline: 2px solid var(--bo-selection-accent);
+  box-shadow: 0 8px 20px color-mix(in oklab, var(--bo-ink-strong) 35%, transparent);
 }
 
 .column {

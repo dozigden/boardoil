@@ -83,7 +83,10 @@ export function useBoardCardDragDrop(
       return;
     }
 
-    const targetCardId = resolveColumnDropTargetCardId(columnId, event);
+    const column = event.currentTarget;
+    if (!(column instanceof HTMLElement)) return;
+
+    const targetCardId = resolveColumnDropTargetCardId(column, event.clientY);
     setDropPoint(columnId, targetCardId);
   }
 
@@ -96,6 +99,23 @@ export function useBoardCardDragDrop(
       ? activeDropPoint.value.targetCardId
       : null;
     await dropAt(columnId, targetCardId);
+  }
+
+  function updateDropPointAt(column: HTMLElement | null, clientY: number) {
+    if (column) {
+      setDropPoint(Number(column.dataset.dropColumnId), resolveColumnDropTargetCardId(column, clientY));
+    } else {
+      activeDropPoint.value = null;
+    }
+  }
+
+  async function dropAtActivePoint() {
+    const point = activeDropPoint.value;
+    if (point) {
+      await dropAt(point.columnId, point.targetCardId);
+    } else {
+      clearDragInteraction();
+    }
   }
 
   function setDropPoint(columnId: number, targetCardId: number | null) {
@@ -208,17 +228,8 @@ export function useBoardCardDragDrop(
     return getNextVisibleCardId(columnId, candidateTargetCardId);
   }
 
-  function resolveColumnDropTargetCardId(columnId: number, event: DragEvent): number | null {
-    if (draggingCardId.value === null) {
-      return null;
-    }
-
-    const currentTarget = event.currentTarget;
-    if (!(currentTarget instanceof HTMLElement)) {
-      return null;
-    }
-
-    const cardElements = Array.from(currentTarget.querySelectorAll<HTMLElement>('[data-card-id]'));
+  function resolveColumnDropTargetCardId(column: HTMLElement, clientY: number): number | null {
+    const cardElements = column.querySelectorAll<HTMLElement>('[data-card-id]:not([data-removing-card])');
     if (cardElements.length === 0) {
       return null;
     }
@@ -231,7 +242,7 @@ export function useBoardCardDragDrop(
 
       const rect = element.getBoundingClientRect();
       const midpoint = rect.top + (rect.height / 2);
-      if (event.clientY <= midpoint) {
+      if (clientY <= midpoint) {
         return cardId;
       }
     }
@@ -272,6 +283,8 @@ export function useBoardCardDragDrop(
     onColumnTailDrop,
     handleColumnDragOver,
     handleColumnDrop,
+    updateDropPointAt,
+    dropAtActivePoint,
     isDropPoint,
     isDropAtColumnStart,
     resolveCardDropIndicator,
