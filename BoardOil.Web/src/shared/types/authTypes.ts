@@ -61,14 +61,12 @@ export type OwnUserProfile = {
   email: string;
   role: 'Admin' | 'Standard' | string;
   experimentalFeaturesEnabled: boolean;
-  mcpCardPreviewsEnabled: boolean;
 };
 
 export type UserProfileEditModel = {
   displayName: string;
   email: string;
   experimentalFeaturesEnabled: boolean;
-  mcpCardPreviewsEnabled: boolean;
 };
 
 export type UserProfileImage = {

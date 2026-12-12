@@ -18,11 +18,6 @@ export function createUserProfileForm(profile: OwnUserProfile, save: FormDefinit
         label: 'Email',
         type: 'email',
         autocomplete: 'email'
-      },
-      {
-        name: 'mcpCardPreviewsEnabled',
-        label: 'Show card previews in chat',
-        type: 'checkbox'
       }
     ],
     savedValues: profileValues,
@@ -35,7 +30,6 @@ function profileValues(profile: OwnUserProfile): UserProfileEditModel {
     displayName: profile.displayName,
     email: profile.email,
     // The profile API still requires the stored value when saving the visible settings.
-    experimentalFeaturesEnabled: profile.experimentalFeaturesEnabled,
-    mcpCardPreviewsEnabled: profile.mcpCardPreviewsEnabled
+    experimentalFeaturesEnabled: profile.experimentalFeaturesEnabled
   };
 }

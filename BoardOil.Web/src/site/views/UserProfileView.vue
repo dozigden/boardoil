@@ -51,27 +51,6 @@
           </div>
         </section>
       </template>
-      <template #fields="{ fields, values, busy, setValue }">
-        <div class="account-profile-settings">
-          <section class="panel panel-stack panel-stack--cozy">
-            <FormFields
-              :fields="fields.filter(field => field.name !== 'mcpCardPreviewsEnabled')"
-              :values="values"
-              :busy="busy"
-              @change="setValue"
-            />
-          </section>
-          <section class="panel panel-stack panel-stack--cozy" aria-labelledby="mcp-settings-heading">
-            <h3 id="mcp-settings-heading" class="account-profile-section-title">MCP</h3>
-            <FormFields
-              :fields="fields.filter(field => field.name === 'mcpCardPreviewsEnabled')"
-              :values="values"
-              :busy="busy"
-              @change="setValue"
-            />
-          </section>
-        </div>
-      </template>
     </FormPage>
 
     <input
@@ -99,7 +78,6 @@ import { storeToRefs } from 'pinia';
 import { computed, ref, shallowRef, watch } from 'vue';
 import LoadingIndicator from '../../shared/components/LoadingIndicator.vue';
 import FormPage from '../../shared/forms/FormPage.vue';
-import FormFields from '../../shared/forms/FormFields.vue';
 import { createUserProfileForm } from '../forms/userProfileForm';
 import ProfileImageCropDialog from '../components/ProfileImageCropDialog.vue';
 import BoDropdown from '../../shared/components/BoDropdown.vue';
@@ -204,8 +182,6 @@ function profileSaved() {
 </script>
 
 <style scoped>
-.account-profile-settings { display: grid; gap: 0.9rem; }
-.account-profile-section-title { margin: 0; font-size: 1.1rem; }
 .account-profile {
   display: grid;
   gap: 1rem;

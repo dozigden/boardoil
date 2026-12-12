@@ -27,7 +27,6 @@ interface CardSnapshot {
 }
 
 interface PreviewMetadata {
-  enabled?: boolean;
   cardUrl?: string;
   cardTypeStyle?: StylePresentation;
 }
@@ -71,12 +70,6 @@ const progress = card.querySelector<HTMLElement>('.checklist')!;
 const counts = progress.querySelector('span')!;
 
 function render(result: ToolResult) {
-  const metadata = result._meta?.['io.boardoil/cardPreview'];
-  root.hidden = metadata?.enabled === false;
-  if (root.hidden) {
-    return;
-  }
-
   const data = result.structuredContent;
   if (result.isError || typeof data?.title !== 'string' || !Number.isSafeInteger(data.id)) {
     showStatus('Card unavailable.');
@@ -85,6 +78,7 @@ function render(result: ToolResult) {
 
   status.hidden = true;
   card.hidden = false;
+  const metadata = result._meta?.['io.boardoil/cardPreview'];
   const cardTypeStyle = metadata?.cardTypeStyle ?? null;
   card.className = getCardSurfaceClassList(cardTypeStyle).join(' ');
   card.removeAttribute('style');
@@ -146,7 +140,6 @@ function render(result: ToolResult) {
 }
 
 function showStatus(message: string) {
-  root.hidden = false;
   card.hidden = true;
   status.hidden = false;
   status.textContent = message;

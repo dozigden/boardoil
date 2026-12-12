@@ -44,8 +44,8 @@ public sealed class McpToolDispatcher(
         JsonElement ParseSchema(string schema) => McpToolCallHelpers.ParseJson(
             schema.Replace(ToolSchemas.StylePresetCatalogueUrlPlaceholder, encodedCatalogueUrl, StringComparison.Ordinal));
 
-        var cardPreviewMetadata = scope.ServiceProvider.GetRequiredService<McpCardPreview>()
-            .GetToolMetadata(accessContext?.ActorUserId);
+        var cardPreviewMetadata = await scope.ServiceProvider.GetRequiredService<McpCardPreview>()
+            .GetToolMetadataAsync(accessContext?.ActorUserId);
         var tools = _toolRegistry.Definitions
             .Where(definition => !definition.RequiresDiagnostics || diagnosticsError is null)
             .Where(definition => _mcpOptions.AuthMode is not McpAuthMode.None || definition.Name != ToolNames.BoardExport)

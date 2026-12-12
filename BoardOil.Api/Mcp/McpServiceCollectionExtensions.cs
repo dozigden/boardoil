@@ -117,11 +117,11 @@ public static class McpServiceCollectionExtensions
                     Prompts = []
                 });
             })
-            .WithListResourcesHandler((_, cancellationToken) =>
+            .WithListResourcesHandler(async (_, cancellationToken) =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 using var scope = mcpServiceProviderAccessor.ServiceProvider.CreateScope();
-                return ValueTask.FromResult(scope.ServiceProvider.GetRequiredService<McpCardPreview>().ListResources());
+                return await scope.ServiceProvider.GetRequiredService<McpCardPreview>().ListResourcesAsync();
             })
             .WithReadResourceHandler(async (request, cancellationToken) =>
             {

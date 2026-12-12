@@ -28,9 +28,9 @@ internal sealed class McpCardPreview(
     private const string MimeType = "text/html;profile=mcp-app";
     private const string PreviewKey = "io.boardoil/cardPreview";
 
-    public JsonObject? GetToolMetadata(int? actorUserId)
+    public async Task<JsonObject?> GetToolMetadataAsync(int? actorUserId)
     {
-        if (!IsAvailableFor(actorUserId))
+        if (FindFile() is null || !await HasActiveActorAsync(actorUserId))
         {
             return null;
         }
@@ -38,16 +38,16 @@ internal sealed class McpCardPreview(
         return new JsonObject { ["ui"] = new JsonObject { ["resourceUri"] = ResourceUri } };
     }
 
-    public ListResourcesResult ListResources() => new()
+    public async Task<ListResourcesResult> ListResourcesAsync() => new()
     {
-        Resources = CanReadResource() && FindFile() is not null
+        Resources = FindFile() is not null && await CanReadResourceAsync()
             ? [new Resource { Uri = ResourceUri, Name = "BoardOil card preview", MimeType = MimeType }]
             : []
     };
 
     public async ValueTask<ReadResourceResult> ReadResourceAsync(string? uri, CancellationToken cancellationToken)
     {
-        if (uri is null || uri.Split('?', 2)[0] != ResourcePath || !CanReadResource() || FindFile() is not { } file)
+        if (uri is null || uri.Split('?', 2)[0] != ResourcePath || FindFile() is not { } file || !await CanReadResourceAsync())
         {
             throw new McpProtocolException("Unknown resource.", McpErrorCode.ResourceNotFound);
         }
@@ -93,11 +93,11 @@ internal sealed class McpCardPreview(
         }
 
         result.Meta ??= new JsonObject();
-        result.Meta[PreviewKey] = preview ?? new JsonObject { ["enabled"] = false };
+        // Codex can replace an earlier preview with a later result that reuses its widget session.
+        result.Meta["openai/widgetSessionId"] = Guid.NewGuid().ToString("N");
         if (preview is not null)
         {
-            // Codex can replace an earlier preview with a later result that reuses its widget session.
-            result.Meta["openai/widgetSessionId"] = Guid.NewGuid().ToString("N");
+            result.Meta[PreviewKey] = preview;
         }
     }
 
@@ -105,13 +105,12 @@ internal sealed class McpCardPreview(
         int actorUserId, IDictionary<string, JsonElement>? arguments, JsonElement card)
     {
         var request = httpContextAccessor.HttpContext?.Request;
-        if (request is null || arguments is null || !arguments.TryGetValue("boardId", out var board)
-            || !userService.AreMcpCardPreviewsEnabled(actorUserId))
+        if (request is null || arguments is null || !arguments.TryGetValue("boardId", out var board))
         {
             return null;
         }
 
-        var boardId = board.GetInt32();
+        var boardId = board.Deserialize<int>(JsonSerializerOptions.Web);
         var cardId = card.GetProperty("id").GetInt32();
         var cardTypeId = card.GetProperty("cardTypeId").GetInt32();
         var cardRoute = card.TryGetProperty("archivedAtUtc", out _) ? "archived" : "card";
@@ -132,7 +131,7 @@ internal sealed class McpCardPreview(
         return metadata;
     }
 
-    private bool CanReadResource()
+    private async Task<bool> CanReadResourceAsync()
     {
         var access = authorisationService.GetAccessContext(httpContextAccessor.HttpContext?.User);
         if (options.AuthMode is not McpAuthMode.None && !McpScopeRules.Allows(access?.Scopes, MachinePatScopes.McpRead))
@@ -140,15 +139,13 @@ internal sealed class McpCardPreview(
             return false;
         }
 
-        return IsEnabledFor(access?.ActorUserId);
+        return await HasActiveActorAsync(access?.ActorUserId);
     }
 
-    private bool IsAvailableFor(int? actorUserId) => FindFile() is not null && IsEnabledFor(actorUserId);
-
-    private bool IsEnabledFor(int? actorUserId)
+    private async Task<bool> HasActiveActorAsync(int? actorUserId)
     {
         var userId = actorUserId ?? (options.AuthMode is McpAuthMode.None ? options.AnonymousActorUserId : 0);
-        return userId > 0 && userService.AreMcpCardPreviewsEnabled(userId);
+        return userId > 0 && (await userService.GetCurrentIdentityAsync(userId)).Success;
     }
 
     private IFileInfo? FindFile()

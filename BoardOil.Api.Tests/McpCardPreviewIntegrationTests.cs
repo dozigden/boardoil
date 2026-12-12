@@ -15,7 +15,7 @@ public sealed class McpCardPreviewIntegrationTests : McpIntegrationTestBase
     private const string WidgetSessionKey = "openai/widgetSessionId";
 
     [Fact]
-    public async Task CardPreview_WhenUserOptsOut_ShouldKeepCardGetAndTextResponse()
+    public async Task CardGet_ShouldAdvertisePreviewAndReturnCardDataEvenWithLegacyOptOut()
     {
         var directory = Directory.CreateTempSubdirectory("boardoil-mcp-test-");
         try
@@ -26,10 +26,15 @@ public sealed class McpCardPreviewIntegrationTests : McpIntegrationTestBase
             var client = CreateClient();
             Factory.Services.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider = files;
             await RegisterInitialAdminAsync(client);
-            var token = await CreateMachinePatAsync(client);
-            using var profile = JsonDocument.Parse(await client.GetStringAsync("/api/users/me"));
-            Assert.True(profile.RootElement.GetProperty("data").GetProperty("mcpCardPreviewsEnabled").GetBoolean());
 
+            using var update = await client.PutAsJsonAsync("/api/users/me",
+                new { displayName = "Updated Admin", email = "admin@example.test", experimentalFeaturesEnabled = false, mcpCardPreviewsEnabled = false });
+            update.EnsureSuccessStatusCode();
+            var savedProfile = (await update.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+            Assert.Equal("Updated Admin", savedProfile.GetProperty("displayName").GetString());
+            Assert.False(savedProfile.TryGetProperty("mcpCardPreviewsEnabled", out _));
+
+            var token = await CreateMachinePatAsync(client);
             var columnId = await CreateColumnAsync(client);
             var id = await CreateCardAsync(client, token, columnId, "Preview card");
             var args = new { name = "card_get", arguments = new { boardId = 1, id } };
@@ -52,38 +57,18 @@ public sealed class McpCardPreviewIntegrationTests : McpIntegrationTestBase
             Assert.Equal(otherRevision, otherView.GetProperty("uri").GetString());
             Assert.Equal(view.GetProperty("text").GetString(), otherView.GetProperty("text").GetString());
 
-            using var enabled = await McpRequestAsync(client, token, "tools/call", args);
-            var enabledResult = enabled.RootElement.GetProperty("result");
-            var snapshot = enabledResult.GetProperty("structuredContent");
+            using var read = await McpRequestAsync(client, token, "tools/call", args);
+            var result = read.RootElement.GetProperty("result");
+            var snapshot = result.GetProperty("structuredContent");
+            Assert.Equal("Preview card", snapshot.GetProperty("title").GetString());
+            var text = result.GetProperty("content")[0];
+            Assert.Equal("text", text.GetProperty("type").GetString());
+            Assert.Equal(snapshot.GetRawText(), text.GetProperty("text").GetString());
             Assert.Equal(1, snapshot.GetProperty("completedChecklistItemCount").GetInt32());
             Assert.Equal(2, snapshot.GetProperty("totalChecklistItemCount").GetInt32());
-            var metadata = enabledResult.GetProperty("_meta").GetProperty(PreviewKey);
+            var metadata = result.GetProperty("_meta").GetProperty(PreviewKey);
             Assert.EndsWith($"/boards/1/card/{id}", metadata.GetProperty("cardUrl").GetString(), StringComparison.Ordinal);
             Assert.True(metadata.TryGetProperty("cardTypeStyle", out _));
-
-            var update = await client.PutAsJsonAsync("/api/users/me",
-                new { displayName = "Admin", email = "admin@example.test", experimentalFeaturesEnabled = false, mcpCardPreviewsEnabled = false });
-            update.EnsureSuccessStatusCode();
-
-            // A profile client written before this option was added omits the flag.
-            var legacyUpdate = await client.PutAsJsonAsync("/api/users/me",
-                new { displayName = "Updated Admin", email = "admin@example.test", experimentalFeaturesEnabled = false });
-            legacyUpdate.EnsureSuccessStatusCode();
-            var saved = await legacyUpdate.Content.ReadFromJsonAsync<JsonElement>();
-            Assert.False(saved.GetProperty("data").GetProperty("mcpCardPreviewsEnabled").GetBoolean());
-
-            using var optedOutTools = await McpRequestAsync(client, token, "tools/list", new { });
-            Assert.False(CardGetDescriptor(optedOutTools).TryGetProperty("_meta", out _));
-            using var optedOutResource = await McpRequestAsync(client, token, "resources/read", new { uri = PreviewUri });
-            Assert.True(optedOutResource.RootElement.TryGetProperty("error", out _));
-
-            using var disabled = await McpRequestAsync(client, token, "tools/call", args);
-            var disabledResult = disabled.RootElement.GetProperty("result");
-            var disabledMeta = disabledResult.GetProperty("_meta");
-            Assert.False(disabledMeta.GetProperty(PreviewKey).GetProperty("enabled").GetBoolean());
-            Assert.False(disabledMeta.TryGetProperty(WidgetSessionKey, out _));
-            Assert.Equal(enabledResult.GetProperty("content").GetRawText(), disabledResult.GetProperty("content").GetRawText());
-            Assert.Equal(enabledResult.GetProperty("structuredContent").GetRawText(), disabledResult.GetProperty("structuredContent").GetRawText());
         }
         finally
         {
@@ -109,10 +94,11 @@ public sealed class McpCardPreviewIntegrationTests : McpIntegrationTestBase
             var secondId = await CreateCardAsync(client, token, columnId, "Second preview card");
             var firstArgs = new { name = "card_get", arguments = new { boardId = 1, id = firstId } };
             var secondArgs = new { name = "card_get", arguments = new { boardId = 1, id = secondId } };
+            var repeatedArgs = new { name = "card_get", arguments = new { boardId = "1", id = firstId } };
 
             using var first = await McpRequestAsync(client, token, "tools/call", firstArgs);
             using var second = await McpRequestAsync(client, token, "tools/call", secondArgs);
-            using var repeated = await McpRequestAsync(client, token, "tools/call", firstArgs);
+            using var repeated = await McpRequestAsync(client, token, "tools/call", repeatedArgs);
 
             var firstSession = GetWidgetSession(first);
             var secondSession = GetWidgetSession(second);
@@ -121,6 +107,8 @@ public sealed class McpCardPreviewIntegrationTests : McpIntegrationTestBase
             Assert.False(string.IsNullOrWhiteSpace(secondSession));
             Assert.False(string.IsNullOrWhiteSpace(repeatedSession));
             Assert.Equal(3, new HashSet<string?> { firstSession, secondSession, repeatedSession }.Count);
+            var repeatedPreview = repeated.RootElement.GetProperty("result").GetProperty("_meta").GetProperty(PreviewKey);
+            Assert.EndsWith($"/boards/1/card/{firstId}", repeatedPreview.GetProperty("cardUrl").GetString(), StringComparison.Ordinal);
         }
         finally
         {

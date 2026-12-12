@@ -31,8 +31,7 @@ const originalProfile: OwnUserProfile = {
   displayName: 'Original',
   email: 'original@example.test',
   role: 'Standard',
-  experimentalFeaturesEnabled: false,
-  mcpCardPreviewsEnabled: true
+  experimentalFeaturesEnabled: false
 };
 
 describe('userProfileStore', () => {
@@ -62,8 +61,8 @@ describe('userProfileStore', () => {
     const auth = useAuthStore();
     await store.loadOwnProfile();
     const originalUser = auth.user;
-    const saved = { ...originalProfile, displayName: 'Updated', email: 'updated@example.test', experimentalFeaturesEnabled: true, mcpCardPreviewsEnabled: false };
-    const draft = { displayName: ' Updated ', email: saved.email, experimentalFeaturesEnabled: true, mcpCardPreviewsEnabled: false };
+    const saved = { ...originalProfile, displayName: 'Updated', email: 'updated@example.test', experimentalFeaturesEnabled: true };
+    const draft = { displayName: ' Updated ', email: saved.email, experimentalFeaturesEnabled: true };
     let complete!: (result: Result<OwnUserProfile, AppError>) => void;
     usersApi.updateMyProfile.mockReturnValueOnce(new Promise(resolve => { complete = resolve; }));
 
@@ -90,7 +89,7 @@ describe('userProfileStore', () => {
     const auth = useAuthStore();
     await store.loadOwnProfile();
     usersApi.updateMyProfile.mockResolvedValueOnce(err({ kind: 'api', message: 'Save failed.' }));
-    await store.saveOwnProfile({ displayName: 'Updated', email: 'updated@example.test', experimentalFeaturesEnabled: false, mcpCardPreviewsEnabled: true });
+    await store.saveOwnProfile({ displayName: 'Updated', email: 'updated@example.test', experimentalFeaturesEnabled: false });
 
     store.reset();
 
