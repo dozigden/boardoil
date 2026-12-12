@@ -1,6 +1,12 @@
 <template>
-  <div class="md-editor-toolbar" role="toolbar" aria-label="Markdown formatting">
-    <template v-for="action in resolvedActions" :key="action.id">
+  <div
+    class="md-editor-toolbar"
+    :class="{ 'md-editor-toolbar--compact': isCompact }"
+    role="toolbar"
+    aria-label="Markdown formatting"
+    @mousedown="keepEditorFocused"
+  >
+    <template v-for="action in visibleActions" :key="action.id">
       <div v-if="action.id === 'heading'" ref="headingSplitRef" class="md-editor-toolbar-split">
         <button
           type="button"
@@ -42,6 +48,35 @@
           </button>
         </div>
       </div>
+
+      <BoDropdown
+        v-else-if="isCompact && action.id === 'bullet-list'"
+        label="List styles"
+        :icon="List"
+        :icon-size="16"
+        :teleport="false"
+        icon-only
+        :disabled="listMenuActions.every(item => item.disabled)"
+        :button-class="{
+          'btn--toolbar': true,
+          'btn--mobile-inset': true,
+          'md-editor-toolbar-compact-trigger': true,
+          'is-active': listMenuActions.some(item => item.isActive)
+        }"
+      >
+        <template #default="{ close }">
+          <BoDropdownItem
+            v-for="item in listMenuActions"
+            :key="item.id"
+            :icon="item.icon"
+            :disabled="item.disabled"
+            role="menuitem"
+            @click="close(); emitAction({ id: item.id })"
+          >
+            {{ item.ariaLabel }}
+          </BoDropdownItem>
+        </template>
+      </BoDropdown>
 
       <template v-else-if="action.id === 'bullet-list'">
         <button
@@ -105,7 +140,7 @@
         type="button"
         class="btn btn--toolbar md-editor-toolbar-button"
         :class="[
-          { 'is-active': action.isActive },
+          { 'is-active': action.isActive, 'btn--mobile-inset': isCompact },
           action.id === 'ordered-list' || action.id === 'task-list'
             ? 'md-editor-toolbar-list-action'
             : ''
@@ -124,6 +159,7 @@
       v-if="showImageAction"
       type="button"
       class="btn btn--toolbar md-editor-toolbar-button"
+      :class="{ 'btn--mobile-inset': isCompact }"
       :disabled="imageActionDisabled"
       aria-label="Add image"
       title="Add image"
@@ -133,12 +169,61 @@
       <span class="md-editor-toolbar-sr">Add image</span>
     </button>
 
+    <BoDropdown
+      v-if="isCompact"
+      class="md-editor-toolbar-more"
+      label="More formatting"
+      icon-only
+      align="right"
+      :teleport="false"
+      :button-class="{
+        'btn--toolbar': true,
+        'btn--mobile-inset': true,
+        'md-editor-toolbar-compact-trigger': true,
+        'is-active': isPlainTextMode
+      }"
+    >
+      <template #icon>
+        <span class="md-editor-toolbar-format-icon" aria-hidden="true">
+          <ALargeSmall :size="18" />
+          <ChevronDown :size="10" />
+        </span>
+      </template>
+      <template #default="{ close }">
+        <BoDropdownItem
+          v-for="level in allHeadingLevels"
+          :key="level"
+          :disabled="headingAction?.disabled"
+          role="menuitem"
+          @click="close(); emitAction({ id: 'heading', headingLevel: level })"
+        >
+          Heading {{ level }}
+        </BoDropdownItem>
+        <span class="bo-dropdown-divider" aria-hidden="true"></span>
+        <BoDropdownItem
+          v-for="action in moreFormattingActions"
+          :key="action.id"
+          :icon="action.icon"
+          :disabled="action.disabled"
+          role="menuitem"
+          @click="close(); emitAction({ id: action.id })"
+        >
+          {{ action.id === 'strike' ? 'Strikethrough' : action.ariaLabel }}
+        </BoDropdownItem>
+        <span class="bo-dropdown-divider" aria-hidden="true"></span>
+        <BoDropdownItem :icon="FileText" role="menuitem" @click="close(); emitToggleMode()">
+          {{ modeActionLabel }}
+        </BoDropdownItem>
+      </template>
+    </BoDropdown>
+
     <button
+      v-else
       type="button"
       class="btn btn--toolbar md-editor-toolbar-mode-button"
       :class="{ 'is-active': isPlainTextMode }"
-      :title="isPlainTextMode ? 'Switch to rich editor' : 'Switch to markdown text editor'"
-      :aria-label="isPlainTextMode ? 'Switch to rich editor' : 'Switch to markdown text editor'"
+      :title="modeActionLabel"
+      :aria-label="modeActionLabel"
       @click="emitToggleMode"
     >
       <FileText :size="14" aria-hidden="true" />
@@ -148,8 +233,10 @@
 </template>
 
 <script setup lang="ts">
-import { Bold, CheckSquare, ChevronDown, FileText, Heading1, Image as ImageIcon, Italic, Link, List, ListOrdered, Minus, Quote, SquareCode, Strikethrough } from '@lucide/vue';
-import { computed, ref, type Component } from 'vue';
+import { ALargeSmall, Bold, CheckSquare, ChevronDown, FileText, Heading1, Image as ImageIcon, Italic, Link, List, ListOrdered, Minus, Quote, SquareCode, Strikethrough } from '@lucide/vue';
+import { computed, onBeforeUnmount, onMounted, ref, type Component } from 'vue';
+import BoDropdown from './BoDropdown.vue';
+import BoDropdownItem from './BoDropdownItem.vue';
 import { useClickOutside } from '../composables/useClickOutside';
 import { mdEditorToolbarActions, type MdEditorHeadingLevel, type MdEditorToolbarActionEvent, type MdEditorToolbarActionId, type MdEditorToolbarActionState } from './mdEditorToolbarActions';
 
@@ -158,6 +245,7 @@ const props = defineProps<{
   isPlainTextMode: boolean;
   showImageAction?: boolean;
   imageActionDisabled?: boolean;
+  compactOnNarrow?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -181,6 +269,11 @@ const actionIcons: Record<MdEditorToolbarActionId, Component> = {
 };
 
 const headingMenuLevels: MdEditorHeadingLevel[] = [2, 3];
+const allHeadingLevels: MdEditorHeadingLevel[] = [1, ...headingMenuLevels];
+const compactActionIds: MdEditorToolbarActionId[] = ['bold', 'italic', 'bullet-list', 'link'];
+const moreActionIds: MdEditorToolbarActionId[] = ['strike', 'quote', 'code-block', 'rule'];
+const narrowScreen = props.compactOnNarrow ? window.matchMedia('(max-width: 720px)') : null;
+const isCompact = ref(narrowScreen?.matches ?? false);
 const isHeadingMenuOpen = ref(false);
 const headingSplitRef = ref<HTMLElement | null>(null);
 const isListMenuOpen = ref(false);
@@ -194,6 +287,13 @@ const resolvedActions = computed(() => {
     isActive: props.state[action.id]?.isActive ?? false
   }));
 });
+
+const visibleActions = computed(() => isCompact.value
+  ? resolvedActions.value.filter(action => compactActionIds.includes(action.id))
+  : resolvedActions.value);
+const headingAction = computed(() => resolvedActions.value.find(action => action.id === 'heading'));
+const moreFormattingActions = computed(() => resolvedActions.value.filter(action => moreActionIds.includes(action.id)));
+const modeActionLabel = computed(() => props.isPlainTextMode ? 'Switch to rich editor' : 'Switch to markdown text editor');
 
 const listMenuActions = computed(() => resolvedActions.value.filter(action =>
   action.id === 'bullet-list' || action.id === 'ordered-list' || action.id === 'task-list'
@@ -211,6 +311,21 @@ const listSplitAction = computed(() => {
     isActive
   };
 });
+
+function updateCompactLayout(event: MediaQueryListEvent) {
+  isCompact.value = event.matches;
+  isHeadingMenuOpen.value = false;
+  isListMenuOpen.value = false;
+}
+
+function keepEditorFocused(event: MouseEvent) {
+  if (isCompact.value && event.button === 0 && event.target instanceof Element && event.target.closest('button')) {
+    event.preventDefault();
+  }
+}
+
+onMounted(() => narrowScreen?.addEventListener('change', updateCompactLayout));
+onBeforeUnmount(() => narrowScreen?.removeEventListener('change', updateCompactLayout));
 
 function emitAction(event: MdEditorToolbarActionEvent) {
   isHeadingMenuOpen.value = false;
@@ -254,6 +369,33 @@ useClickOutside(listSplitRef, () => {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
+}
+
+.md-editor-toolbar--compact {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.1875rem;
+}
+
+.md-editor-toolbar--compact .md-editor-toolbar-button,
+.md-editor-toolbar--compact :deep(.md-editor-toolbar-compact-trigger) {
+  width: 2.75rem;
+  min-width: 2.75rem;
+  height: 2.75rem;
+}
+
+.md-editor-toolbar-more {
+  margin-inline-start: auto;
+}
+
+.md-editor-toolbar-format-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.md-editor-toolbar--compact :deep(.bo-dropdown-item) {
+  min-height: 2.75rem;
 }
 
 .md-editor-toolbar-split {

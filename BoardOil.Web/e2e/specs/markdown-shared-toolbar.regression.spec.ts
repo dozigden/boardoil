@@ -43,3 +43,49 @@ test('shared Markdown toolbar formats only the focused description or comment', 
     await expect(cardEditor.commentContent().locator('em')).toHaveText(commentDraft);
   });
 });
+
+test.describe('compact toolbar at phone width', () => {
+  test.use({ viewport: { width: 320, height: 470 }, isMobile: true, hasTouch: true });
+
+  test('keeps one row and applies menu actions to the current editor', async ({ api, authenticatedPage: page }) => {
+    const board = await api.createBoard('Compact Markdown toolbar');
+    const description = 'Description heading';
+    const comment = 'Comment list item';
+    const card = await api.createCard(board, 'Todo', 'Compact toolbar card', description);
+    await page.goto(`/boards/${board.id}/card/${card.id}`);
+
+    const editor = new CardEditorPage(page);
+    const toolbar = page.getByRole('toolbar', { name: 'Markdown formatting' });
+    await expect(toolbar.getByRole('button')).toHaveCount(6);
+
+    const controls = await toolbar.getByRole('button').evaluateAll(buttons => buttons.map(button => {
+      const bounds = button.getBoundingClientRect();
+      return { top: bounds.top, right: bounds.right };
+    }));
+    const toolbarBounds = (await toolbar.boundingBox())!;
+    expect(new Set(controls.map(control => control.top)).size).toBe(1);
+    expect(controls.every(control => control.right <= toolbarBounds.x + toolbarBounds.width + 1)).toBe(true);
+
+    const more = toolbar.getByRole('button', { name: 'More formatting' });
+    const moreMenu = page.getByRole('menu', { name: 'More formatting' });
+    await editor.descriptionEditor().tap();
+    await more.tap();
+    await moreMenu.getByRole('menuitem', { name: 'Heading 2', exact: true }).tap();
+    await expect(editor.descriptionEditor().getByRole('heading', { level: 2 })).toHaveText(description);
+
+    await editor.commentEditor().fill(comment);
+    await toolbar.getByRole('button', { name: 'List styles' }).tap();
+    await page.getByRole('menu', { name: 'List styles' }).getByRole('menuitem', { name: 'Bullet list' }).tap();
+    await expect(editor.commentEditor().getByRole('listitem')).toHaveText(comment);
+    await expect(editor.descriptionEditor().getByRole('heading', { level: 2 })).toHaveText(description);
+
+    await editor.descriptionEditor().getByRole('heading', { level: 2 }).tap();
+    await more.tap();
+    await moreMenu.getByRole('menuitem', { name: 'Switch to markdown text editor' }).tap();
+    const markdown = page.getByRole('textbox', { name: 'Card description markdown', exact: true });
+    await expect(markdown).toHaveValue(new RegExp(`^## ${description}\\s*$`));
+    await more.tap();
+    await moreMenu.getByRole('menuitem', { name: 'Switch to rich editor' }).tap();
+    await expect(editor.descriptionEditor().getByRole('heading', { level: 2 })).toHaveText(description);
+  });
+});

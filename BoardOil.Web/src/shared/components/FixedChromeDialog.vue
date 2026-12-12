@@ -16,6 +16,7 @@
         <button
           type="button"
           class="btn btn--secondary btn--icon fixed-chrome-dialog__close"
+          :class="closeButtonClass"
           :aria-label="closeLabel"
           :title="closeLabel"
           :disabled="busy"
@@ -48,6 +49,7 @@ const props = withDefaults(defineProps<{
   title: string;
   size?: 'md' | 'fill';
   closeLabel?: string;
+  closeButtonClass?: string;
   bodyMode?: 'scroll' | 'managed';
   busy?: boolean;
 }>(), {

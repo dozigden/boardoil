@@ -7,6 +7,7 @@
     size="fill"
     body-mode="managed"
     :close-label="closeLabel"
+    close-button-class="btn--mobile-inset"
     :busy="cardBusy || isSavingCard"
     @close="closeCardEditor"
     @submit="saveCard"
@@ -19,6 +20,7 @@
         class="card-editor-actions-menu"
         align="right"
         label="Card actions"
+        button-class="btn--mobile-inset"
         :teleport="false"
         :icon="Ellipsis"
         :icon-only="true"
@@ -78,6 +80,7 @@
           <MdEditorToolbar
             ref="sharedToolbarRef"
             class="card-editor-shared-toolbar"
+            compact-on-narrow
             :state="activeToolbarState"
             :is-plain-text-mode="activeIsPlainTextMode"
             :show-image-action="!isNewCard && attachments.mutable"
@@ -137,7 +140,7 @@
                 />
                 <button
                   type="button"
-                  class="btn card-editor-comment-add-button"
+                  class="btn btn--mobile-inset card-editor-comment-add-button"
                   :disabled="newCommentText.trim().length === 0 || commentsBusy || commentImageBlocking"
                   @click="addComment"
                 >
@@ -172,6 +175,7 @@
                     class="card-editor-comment-actions"
                     align="right"
                     label="Comment actions"
+                    button-class="btn--mobile-inset"
                     :teleport="false"
                     :icon="Ellipsis"
                     :icon-only="true"
@@ -210,8 +214,8 @@
                       @image-upload-blocking-change="handleEditedCommentImageBlockingChange"
                     />
                     <div class="card-editor-comment-edit-actions">
-                      <button type="button" class="btn" :disabled="editedCommentDeleted || commentsBusy || editedCommentImageBlocking || editedCommentText.trim().length === 0" @click="saveCommentEdit">Save comment</button>
-                      <button type="button" class="btn btn--secondary" :disabled="editedCommentImageBlocking" @click="cancelCommentEdit">Cancel</button>
+                      <button type="button" class="btn btn--mobile-inset" :disabled="editedCommentDeleted || commentsBusy || editedCommentImageBlocking || editedCommentText.trim().length === 0" @click="saveCommentEdit">Save comment</button>
+                      <button type="button" class="btn btn--secondary btn--mobile-inset" :disabled="editedCommentImageBlocking" @click="cancelCommentEdit">Cancel</button>
                     </div>
                   </div>
                   <MdViewer
@@ -392,17 +396,17 @@
         <div class="fixed-chrome-dialog-actions-left">
           <button
             type="submit"
-            class="btn"
+            class="btn btn--mobile-inset"
             :disabled="cardBusy || imageUploadBlocking || (isDuplicatingCard && !canCreateDuplicate)"
             :aria-label="primaryActionLabel"
             :title="primaryActionLabel"
           >
             <Check :size="16" aria-hidden="true" />
-            <span>{{ primaryActionText }}</span>
+            {{ primaryActionText }}
           </button>
-          <button type="button" class="btn btn--secondary" :aria-label="closeLabel" title="Cancel" @click="closeCardEditor">
+          <button type="button" class="btn btn--secondary btn--mobile-inset" :aria-label="closeLabel" title="Cancel" @click="closeCardEditor">
             <X :size="16" aria-hidden="true" />
-            <span>Cancel</span>
+            Cancel
           </button>
         </div>
       </div>
@@ -2256,15 +2260,73 @@ onBeforeRouteUpdate(async (to, from) => {
 }
 
 @media (max-width: 720px) {
+  .card-editor-dialog {
+    --card-editor-gutter: 0.75rem;
+    --card-editor-action-height: 2.75rem;
+  }
+
+  .card-editor-dialog :deep(.fixed-chrome-dialog__surface) {
+    border: none;
+  }
+
+  .card-editor-dialog :deep(.fixed-chrome-dialog__header) {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.5rem var(--card-editor-gutter);
+  }
+
+  .card-editor-dialog :deep(.fixed-chrome-dialog__title) {
+    order: -1;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .card-editor-dialog :deep(.fixed-chrome-dialog__header-actions),
+  .card-editor-dialog :deep(.fixed-chrome-dialog__close) {
+    position: relative;
+    inset: auto;
+    flex: 0 0 auto;
+  }
+
+  .card-editor-dialog :deep(.fixed-chrome-dialog__header-actions:empty) {
+    display: none;
+  }
+
+  .card-editor-dialog :deep(.fixed-chrome-dialog__close),
+  .card-editor-actions-menu :deep(.bo-dropdown-trigger),
+  .card-editor-comment-actions :deep(.bo-dropdown-trigger) {
+    width: var(--card-editor-action-height);
+    height: var(--card-editor-action-height);
+  }
+
+  .fixed-chrome-dialog-actions-left > .btn,
+  .card-editor-comment-add-button,
+  .card-editor-comment-edit-actions > .btn,
+  .card-editor-actions-menu :deep(.bo-dropdown-item),
+  .card-editor-comment-actions :deep(.bo-dropdown-item) {
+    min-height: var(--card-editor-action-height);
+  }
+
+  .card-editor-dialog :deep(.fixed-chrome-dialog__body) {
+    padding-inline: var(--card-editor-gutter) 0;
+  }
+
+  .card-editor-dialog :deep(.fixed-chrome-dialog__footer) {
+    padding-inline: var(--card-editor-gutter);
+  }
+
   .dialog-title-with-pill {
     gap: 0.35rem;
-    min-width: 0;
-    padding-right: 5.1rem;
+    padding-right: 0;
+  }
+
+  .dialog-title-with-pill :deep(.card-title-editor) {
+    --card-title-control-height: var(--card-editor-action-height);
   }
 
   .card-editor-layout {
-    padding-right: 0.75rem;
-    gap: 0.6rem;
+    padding-right: var(--card-editor-gutter);
   }
 
   .card-editor-options {
@@ -2295,10 +2357,6 @@ onBeforeRouteUpdate(async (to, from) => {
   .card-editor-description-field :deep(.md-editor-input),
   .card-editor-description-field :deep(.md-editor-content) {
     height: 100%;
-  }
-
-  :deep(.fixed-chrome-dialog__body) {
-    padding-left: 0.75rem;
   }
 }
 </style>

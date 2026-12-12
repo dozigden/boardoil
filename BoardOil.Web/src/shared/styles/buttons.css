@@ -29,28 +29,34 @@ button:disabled {
   --bo-btn-bg-hover: var(--bo-colour-brand-strong);
   --bo-btn-border-hover: var(--bo-colour-brand-strong);
   --bo-btn-ink-hover: var(--bo-ink-on-brand);
+  --bo-btn-fill: var(--bo-btn-bg);
+  --bo-btn-stroke: var(--bo-btn-border);
   width: auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
   border-radius: 8px;
-  border: 1px solid var(--bo-btn-border);
+  border: 1px solid var(--bo-btn-stroke);
   padding: 0.5rem;
-  background: var(--bo-btn-bg);
+  background: var(--bo-btn-fill);
   color: var(--bo-btn-ink);
   cursor: pointer;
 }
 
 .btn:is(:hover, :focus-visible):not(:disabled) {
-  background: var(--bo-btn-bg-hover);
-  border-color: var(--bo-btn-border-hover);
+  --bo-btn-fill: var(--bo-btn-bg-hover);
+  --bo-btn-stroke: var(--bo-btn-border-hover);
+  background: var(--bo-btn-fill);
+  border-color: var(--bo-btn-stroke);
   color: var(--bo-btn-ink-hover);
 }
 
 .btn:disabled {
-  background: color-mix(in oklab, var(--bo-surface-muted) 82%, var(--bo-surface-base));
-  border-color: color-mix(in oklab, var(--bo-border-soft) 78%, var(--bo-border-default));
+  --bo-btn-fill: color-mix(in oklab, var(--bo-surface-muted) 82%, var(--bo-surface-base));
+  --bo-btn-stroke: color-mix(in oklab, var(--bo-border-soft) 78%, var(--bo-border-default));
+  background: var(--bo-btn-fill);
+  border-color: var(--bo-btn-stroke);
   color: var(--bo-ink-subtle);
   box-shadow: none;
 }
@@ -153,8 +159,9 @@ button:disabled {
 }
 
 .btn--toolbar:disabled {
+  --bo-btn-stroke: var(--bo-border-soft);
   opacity: 0.55;
-  border-color: var(--bo-border-soft);
+  border-color: var(--bo-btn-stroke);
   color: var(--bo-ink-subtle);
   cursor: not-allowed;
 }
@@ -232,6 +239,30 @@ button:disabled {
 }
 
 @media (max-width: 720px) {
+  .btn--mobile-inset {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .btn.btn--mobile-inset,
+  .btn.btn--mobile-inset:is(:hover, :focus-visible):not(:disabled),
+  .btn.btn--mobile-inset:disabled {
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .btn--mobile-inset::before {
+    content: '';
+    position: absolute;
+    /* The transparent button border supplies the other pixel of inset. */
+    inset: 1px;
+    z-index: -1;
+    pointer-events: none;
+    border: 1px solid var(--bo-btn-stroke);
+    border-radius: inherit;
+    background: var(--bo-btn-fill);
+  }
+
   .btn > svg + span:not(.md-editor-toolbar-sr) {
     display: none;
   }
