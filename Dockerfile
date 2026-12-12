@@ -41,7 +41,7 @@ COPY --from=frontend-build /src/BoardOil.Web/dist/style-presets.json /tmp/style-
 RUN dotnet publish BoardOil.Api/BoardOil.Api.csproj -c Release --arch "$TARGETARCH" \
     --no-self-contained -o /app/publish --no-restore -p:PrebuiltStylePresetCatalogue=/tmp/style-presets.json
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.13-noble AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-noble AS runtime
 COPY scripts/refresh-container-trust.sh /usr/local/bin/refresh-container-trust
 RUN sh /usr/local/bin/refresh-container-trust
 ARG BO_VERSION

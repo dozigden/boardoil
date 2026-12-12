@@ -9,6 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="..\BoardOil.Abstractions\BoardOil.Abstractions.csproj" />
     <ProjectReference Include="..\BoardOil.Data.Abstractions\BoardOil.Data.Abstractions.csproj" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.12" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.12">
       <PrivateAssets>all</PrivateAssets>

@@ -1,5 +1,5 @@
 {
-  "generatedAtUtc": "2026-12-03T22:07:14.680Z",
+  "generatedAtUtc": "2026-12-12T08:02:45.616Z",
   "packageSource": "resolved npm production dependency graph + bundled assets + NuGet packages from BoardOil.Api/packages.lock.json",
   "copiedLicences": [
     {
@@ -1238,11 +1238,11 @@
     {
       "ecosystem": "nuget",
       "packageName": "Microsoft.Bcl.Cryptography",
-      "version": "10.0.2",
+      "version": "10.0.16",
       "declaredLicence": "MIT",
       "sourceType": "nuget-license-expression",
-      "sourceFile": "~/.nuget/packages/microsoft.bcl.cryptography/10.0.2/microsoft.bcl.cryptography.nuspec",
-      "outputFile": "compliance/third-party-licenses/nuget-microsoft.bcl.cryptography-10.0.2.txt"
+      "sourceFile": "~/.nuget/packages/microsoft.bcl.cryptography/10.0.16/microsoft.bcl.cryptography.nuspec",
+      "outputFile": "compliance/third-party-licenses/nuget-microsoft.bcl.cryptography-10.0.16.txt"
     },
     {
       "ecosystem": "nuget",
