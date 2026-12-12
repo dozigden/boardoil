@@ -372,7 +372,6 @@ useClickOutside(listSplitRef, () => {
 }
 
 .md-editor-toolbar--compact {
-  flex-wrap: nowrap;
   align-items: center;
   gap: 0.1875rem;
 }

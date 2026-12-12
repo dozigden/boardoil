@@ -967,8 +967,9 @@ async function confirmDiscardUnsavedChanges() {
 
   return await confirm({
     title: 'Discard unsaved changes',
-    message: 'You have unsaved changes in this card. Discard them and leave?',
+    message: 'Your edits will be lost if you leave this card.',
     confirmLabel: 'Discard',
+    cancelLabel: 'Keep editing',
     danger: true
   });
 }

@@ -83,7 +83,7 @@ test('owners can moderate another author while that author retains a deleted com
     await expect(authorEditor.editedCommentEditor()).toHaveText('Keep my unfinished draft');
     await expect(authorPage.getByRole('button', { name: 'Save comment', exact: true })).toBeDisabled();
     await authorPage.getByTitle('Cancel editing', { exact: true }).click();
-    await authorPage.getByRole('dialog', { name: 'Discard unsaved changes', exact: true }).getByRole('button', { name: 'Cancel', exact: true }).click();
+    await authorPage.getByRole('dialog', { name: 'Discard unsaved changes', exact: true }).getByRole('button', { name: 'Keep editing', exact: true }).click();
     await expect(authorEditor.editedCommentEditor()).toHaveText('Keep my unfinished draft');
     await authorEditor.cancelCommentEdit();
     await expect(authorEditor.commentContent()).toHaveText(['Owner comment']);
@@ -225,7 +225,7 @@ test('failed comment saves preserve the draft and navigation asks before discard
   await page.getByTitle('Cancel editing', { exact: true }).click();
   const prompt = page.getByRole('dialog', { name: 'Discard unsaved changes', exact: true });
   await expect(prompt).toBeVisible();
-  await prompt.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await prompt.getByRole('button', { name: 'Keep editing', exact: true }).click();
   await expect(editor.editedCommentEditor()).toHaveText('Keep this draft');
   await editor.cancelCommentEdit();
   await expect(editor.commentContent()).toHaveText('Original comment');
@@ -299,7 +299,7 @@ for (const changed of [false, true]) {
       await page.getByTitle('Cancel editing', { exact: true }).click();
       const prompt = page.getByRole('dialog', { name: 'Discard unsaved changes', exact: true });
       await expect(prompt).toBeVisible();
-      await prompt.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await prompt.getByRole('button', { name: 'Keep editing', exact: true }).click();
       await expect(editor.editedCommentEditor().getByRole('button', { name: `Enlarge image: ${expectedAlt}`, exact: true })).toBeVisible();
     }
 

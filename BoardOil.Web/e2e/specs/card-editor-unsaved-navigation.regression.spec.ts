@@ -23,7 +23,7 @@ test('card navigation asks before discarding an edited description', async ({ ap
       has: page.getByRole('heading', { name: 'Discard unsaved changes' })
     });
     await expect(confirmDialog).toBeVisible();
-    await confirmDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await confirmDialog.getByRole('button', { name: 'Keep editing', exact: true }).click();
 
     await expect(confirmDialog).toBeHidden();
     await expect(page).toHaveURL(`/boards/${board.id}/card/${card.id}`);
@@ -42,5 +42,31 @@ test('card navigation asks before discarding an edited description', async ({ ap
     await boardPage.openCard('Todo', cardTitle);
     await expect(page.getByRole('dialog').getByLabel('Card description', { exact: true }))
       .toHaveText(originalDescription);
+  });
+});
+
+test.describe('mobile confirmation dialog', () => {
+  test.use({ viewport: { width: 320, height: 470 }, isMobile: true, hasTouch: true });
+
+  test('card deletion uses the compact confirmation and can be cancelled', async ({ api, authenticatedPage: page }) => {
+    const board = await api.createBoard('Mobile confirmation');
+    const cardTitle = 'Card to keep';
+    await api.createCard(board, 'Todo', cardTitle);
+    const boardPage = new BoardPage(page);
+
+    await boardPage.open(board.id);
+    await boardPage.openCard('Todo', cardTitle);
+    await page.getByRole('button', { name: 'Card actions' }).tap();
+    await page.getByRole('menu', { name: 'Card actions' }).getByRole('button', { name: 'Delete', exact: true }).tap();
+
+    const confirmation = page.getByRole('dialog', { name: 'Delete card', exact: true });
+    await expect(confirmation).toBeVisible();
+    const bounds = (await confirmation.boundingBox())!;
+    expect(bounds.x).toBeGreaterThan(0);
+    expect(bounds.height).toBeLessThan(235);
+
+    await confirmation.getByRole('button', { name: 'Cancel', exact: true }).tap();
+    await expect(confirmation).toBeHidden();
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Save card', exact: true })).toBeVisible();
   });
 });

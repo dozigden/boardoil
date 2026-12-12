@@ -160,22 +160,29 @@ function updatePlacement() {
   const gap = 6;
   const triggerRect = trigger.getBoundingClientRect();
   const panelRect = panel.getBoundingClientRect();
-  const viewportWidth = window.innerWidth;
-  const viewportHeight = window.innerHeight;
+  const viewport = window.visualViewport;
+  const viewportLeft = viewport?.offsetLeft ?? 0;
+  const viewportTop = viewport?.offsetTop ?? 0;
+  const viewportRight = viewportLeft + (viewport?.width ?? window.innerWidth);
+  const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
 
-  const spaceBelow = viewportHeight - triggerRect.bottom - gap - viewportPadding;
-  const spaceAbove = triggerRect.top - gap - viewportPadding;
-  const fitsBelow = panelRect.height <= spaceBelow;
-  const fitsAbove = panelRect.height <= spaceAbove;
+  const minTop = viewportTop + viewportPadding;
+  const maxBottom = viewportBottom - viewportPadding;
+  const belowTop = Math.max(triggerRect.bottom + gap, minTop);
+  const aboveBottom = Math.min(triggerRect.top - gap, maxBottom);
+  const spaceBelow = Math.max(0, maxBottom - belowTop);
+  const spaceAbove = Math.max(0, aboveBottom - minTop);
+  const contentHeight = Math.max(panelRect.height, panel.scrollHeight + panel.offsetHeight - panel.clientHeight);
+  const fitsBelow = contentHeight <= spaceBelow;
+  const fitsAbove = contentHeight <= spaceAbove;
   const shouldOpenUp = !fitsBelow && (fitsAbove || spaceAbove > spaceBelow);
   verticalPlacement.value = shouldOpenUp ? 'top' : 'bottom';
 
   const availablePanelHeight = Math.max(1, Math.floor(shouldOpenUp ? spaceAbove : spaceBelow));
   panelMaxHeightPx.value = availablePanelHeight;
 
-  const measuredRect = panel.getBoundingClientRect();
-  const panelWidth = measuredRect.width;
-  const panelHeight = Math.min(measuredRect.height, availablePanelHeight);
+  const panelWidth = panelRect.width;
+  const panelHeight = Math.min(contentHeight, availablePanelHeight);
 
   let nextLeft = triggerRect.left;
   if (props.align === 'right') {
@@ -185,14 +192,14 @@ function updatePlacement() {
     nextLeft = triggerRect.left + ((triggerRect.width - panelWidth) / 2);
   }
 
-  const minLeft = viewportPadding;
-  const maxLeft = viewportWidth - viewportPadding - panelWidth;
+  const minLeft = viewportLeft + viewportPadding;
+  const maxLeft = viewportRight - viewportPadding - panelWidth;
   panelLeft.value = Math.round(Math.min(Math.max(nextLeft, minLeft), Math.max(minLeft, maxLeft)));
 
   panelTop.value = Math.round(
     shouldOpenUp
-      ? triggerRect.top - gap - panelHeight
-      : triggerRect.bottom + gap
+      ? aboveBottom - panelHeight
+      : belowTop
   );
 }
 
@@ -224,11 +231,15 @@ watch(
 onMounted(() => {
   window.addEventListener('resize', updatePlacement);
   window.addEventListener('scroll', updatePlacement, true);
+  window.visualViewport?.addEventListener('resize', updatePlacement);
+  window.visualViewport?.addEventListener('scroll', updatePlacement);
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', updatePlacement);
   window.removeEventListener('scroll', updatePlacement, true);
+  window.visualViewport?.removeEventListener('resize', updatePlacement);
+  window.visualViewport?.removeEventListener('scroll', updatePlacement);
 });
 </script>
 

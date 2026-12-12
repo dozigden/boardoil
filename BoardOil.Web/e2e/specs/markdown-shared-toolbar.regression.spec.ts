@@ -88,4 +88,73 @@ test.describe('compact toolbar at phone width', () => {
     await moreMenu.getByRole('menuitem', { name: 'Switch to rich editor' }).tap();
     await expect(editor.descriptionEditor().getByRole('heading', { level: 2 })).toHaveText(description);
   });
+
+  test('wraps the toolbar when enlarged text needs more room', async ({ api, authenticatedPage: page }) => {
+    const board = await api.createBoard('Larger text formatting');
+    const card = await api.createCard(board, 'Todo', 'Card with larger text', 'Description draft');
+    await page.goto(`/boards/${board.id}/card/${card.id}`);
+    await page.evaluate(() => { document.documentElement.style.fontSize = '26px'; });
+
+    const toolbar = page.getByRole('toolbar', { name: 'Markdown formatting' });
+    const buttons = toolbar.getByRole('button');
+    await expect(buttons).toHaveCount(6);
+
+    const toolbarBounds = (await toolbar.boundingBox())!;
+    const controls = await buttons.evaluateAll(items => items.map(item => {
+      const { top, left, right } = item.getBoundingClientRect();
+      return { top, left, right };
+    }));
+    expect(new Set(controls.map(control => control.top)).size).toBeGreaterThan(1);
+    expect(controls.every(({ left, right }) => left >= toolbarBounds.x - 1
+      && right <= toolbarBounds.x + toolbarBounds.width + 1)).toBe(true);
+
+    await toolbar.getByRole('button', { name: 'More formatting' }).tap();
+    await page.getByRole('menu', { name: 'More formatting' })
+      .getByRole('menuitem', { name: 'Switch to markdown text editor' }).tap();
+    await expect(page.getByRole('textbox', { name: 'Card description markdown', exact: true })).toHaveValue(/^Description draft\s*$/);
+  });
+
+  test('keeps formatting commands reachable as the visual viewport changes', async ({ api, authenticatedPage: page }) => {
+    const board = await api.createBoard('Formatting with the keyboard open');
+    const card = await api.createCard(board, 'Todo', 'Card with formatting', 'Description draft');
+    await page.goto(`/boards/${board.id}/card/${card.id}`);
+
+    const editor = new CardEditorPage(page);
+    await editor.descriptionEditor().tap();
+    const more = page.getByRole('button', { name: 'More formatting' });
+    await more.tap();
+    const menu = page.getByRole('menu', { name: 'More formatting' });
+    const markdownAction = menu.getByRole('menuitem', { name: 'Switch to markdown text editor' });
+    await expect(menu).toBeVisible();
+
+    await page.evaluate(() => {
+      const viewport = window.visualViewport!;
+      Object.defineProperty(viewport, 'height', { configurable: true, value: 260 });
+      viewport.dispatchEvent(new Event('resize'));
+    });
+    const menuBottom = async () => {
+      const bounds = (await menu.boundingBox())!;
+      return bounds.y + bounds.height;
+    };
+    await expect.poll(menuBottom).toBeLessThanOrEqual(249);
+
+    await page.evaluate(() => {
+      const viewport = window.visualViewport!;
+      Object.defineProperty(viewport, 'offsetTop', { configurable: true, value: 32 });
+      viewport.dispatchEvent(new Event('scroll'));
+    });
+    await expect.poll(menuBottom).toBeGreaterThan(249);
+    await expect.poll(menuBottom).toBeLessThanOrEqual(281);
+
+    await more.tap();
+    await expect(menu).toBeHidden();
+    await more.tap();
+    await expect.poll(menuBottom).toBeLessThanOrEqual(281);
+
+    await markdownAction.scrollIntoViewIfNeeded();
+    const actionBounds = (await markdownAction.boundingBox())!;
+    expect(actionBounds.y + actionBounds.height).toBeLessThanOrEqual(281);
+    await markdownAction.tap();
+    await expect(page.getByRole('textbox', { name: 'Card description markdown', exact: true })).toHaveValue(/^Description draft\s*$/);
+  });
 });

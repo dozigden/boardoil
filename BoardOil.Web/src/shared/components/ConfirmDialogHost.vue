@@ -2,6 +2,7 @@
   <FixedChromeDialog
     :open="state.open"
     :title="state.title"
+    class="confirm-dialog"
     close-label="Cancel confirmation"
     @close="cancel"
     @submit="accept"
@@ -29,4 +30,36 @@ const { state, accept, cancel } = useConfirmDialogState();
   white-space: pre-line;
 }
 
+@media (max-width: 720px) {
+  .fixed-chrome-dialog.confirm-dialog {
+    width: min(24rem, calc(100vw - 2rem));
+    height: fit-content;
+    max-height: calc(100vh - 2rem);
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    border-radius: 14px;
+  }
+
+  .confirm-dialog :deep(.fixed-chrome-dialog__surface) {
+    height: auto;
+    max-height: inherit;
+    border-radius: inherit;
+  }
+
+  .confirm-dialog :deep(.fixed-chrome-dialog__header) {
+    padding-inline-end: 1rem;
+  }
+
+  .confirm-dialog :deep(.fixed-chrome-dialog__close) {
+    display: none;
+  }
+
+  .confirm-dialog .confirm-dialog-message {
+    margin-bottom: 0;
+  }
+
+  .confirm-dialog .fixed-chrome-dialog-actions > .btn {
+    min-height: 2.75rem;
+  }
+}
 </style>

@@ -43,7 +43,7 @@ test('Escape keeps a dirty card open when discarding changes is cancelled', asyn
     has: page.getByRole('heading', { name: 'Discard unsaved changes' })
   });
   await expect(confirmDialog).toBeVisible();
-  await confirmDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await confirmDialog.getByRole('button', { name: 'Keep editing', exact: true }).click();
 
   await expect(confirmDialog).toBeHidden();
   await expect(page).toHaveURL(`/boards/${board.id}/card/${card.id}`);

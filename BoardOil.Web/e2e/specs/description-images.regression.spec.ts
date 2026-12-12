@@ -46,7 +46,7 @@ test('an existing attachment image renders when dragged into a newly opened desc
     has: page.getByRole('heading', { name: 'Discard unsaved changes' })
   });
   await expect(discardDialog).toBeVisible();
-  await discardDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await discardDialog.getByRole('button', { name: 'Keep editing', exact: true }).click();
   await expect(discardDialog).toBeHidden();
 });
 
@@ -197,7 +197,7 @@ test('a picked image can be posted and reopened in a comment', async ({ api, aut
     has: page.getByRole('heading', { name: 'Discard unsaved changes' })
   });
   await expect(discardDialog).toBeVisible();
-  await discardDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await discardDialog.getByRole('button', { name: 'Keep editing', exact: true }).click();
   await expect(discardDialog).toBeHidden();
   await addCommentButton.click();
 
