@@ -1,16 +1,27 @@
 <template>
-  <header :class="rootClasses">
-    <div class="board-main-controls">
+  <header :class="[rootClasses, { 'board-filters--mobile-toolbar': mobileToolbar }]">
+    <div v-if="!mobileToolbar || !selectionMode" class="board-main-controls">
       <div class="board-search-pane">
         <label class="board-search-field">
           <input
+            ref="searchInput"
             :value="searchText"
             type="search"
+            aria-label="Search cards"
             placeholder="Search"
             maxlength="200"
             @input="emit('update:searchText', ($event.target as HTMLInputElement).value)"
           />
         </label>
+        <button
+          v-if="mobileToolbar && searchText"
+          type="button"
+          class="btn btn--secondary board-mobile-search-clear"
+          aria-label="Clear search"
+          @click="clearSearch"
+        >
+          <X :size="16" aria-hidden="true" />
+        </button>
       </div>
 
       <div class="board-controls-pane">
@@ -23,14 +34,28 @@
           :slick-filter-states="slickFilterStates"
           :card-type-filter-states="cardTypeFilterStates"
           :has-active-filters="hasActiveOptionFilters"
+          :icon-only="mobileToolbar"
           :open="pickerOpen"
           @update:tag-filter-states="emit('update:tagFilterStates', $event)"
           @update:slick-filter-states="emit('update:slickFilterStates', $event)"
           @update:card-type-filter-states="emit('update:cardTypeFilterStates', $event)"
           @update:open="emit('update:pickerOpen', $event)"
-        />
+        >
+          <template v-if="mobileToolbar" #actions>
+            <div class="board-mobile-filter-actions">
+              <button
+                type="button"
+                class="btn btn--secondary"
+                :disabled="!hasActiveOptionFilters"
+                @click="emit('clearOptionFilters')"
+              >
+                Reset filters
+              </button>
+            </div>
+          </template>
+        </BoardCardFilterPicker>
 
-        <div class="board-filters-summary">
+        <div v-if="!mobileToolbar" class="board-filters-summary">
           <button
             type="button"
             class="btn btn--secondary board-clear-filters"
@@ -46,7 +71,58 @@
       </div>
     </div>
 
-    <div v-if="showSelectionToggle" class="board-selection-pane">
+    <div
+      v-if="mobileToolbar"
+      class="board-mobile-actions"
+      :class="{ 'board-mobile-actions--selecting': selectionMode }"
+    >
+      <template v-if="selectionMode">
+        <BoDropdown
+          label="Selection actions"
+          text="Actions"
+          show-chevron
+          button-class="board-mobile-control btn--mobile-inset"
+          :disabled="disableSelectionMenuAction"
+        >
+          <template #default="{ close }">
+            <BoDropdownItem :icon="Pencil" :disabled="disableBulkEditAction" @click="openBulkEditFromMenu(close)">
+              Edit selected
+            </BoDropdownItem>
+            <BoDropdownItem :icon="Archive" :disabled="disableArchiveAction" @click="openArchiveFromMenu(close)">
+              Archive selected
+            </BoDropdownItem>
+            <BoDropdownItem :icon="ArrowRightLeft" @click="openInvertSelectionFromMenu(close)">
+              Invert selection
+            </BoDropdownItem>
+            <span class="bo-dropdown-divider" aria-hidden="true"></span>
+            <BoDropdownItem :icon="Trash2" danger :disabled="selectedCount === 0" @click="openBulkDeleteFromMenu(close)">
+              Delete selected
+            </BoDropdownItem>
+          </template>
+        </BoDropdown>
+        <output class="board-mobile-selection-count">{{ selectedCount }} selected</output>
+      </template>
+      <button
+        type="button"
+        class="btn btn--secondary btn--mobile-inset board-mobile-control"
+        :title="selectionMode ? 'Done selecting cards' : 'Select cards'"
+        @click="toggleMobileSelectionMode"
+      >
+        {{ selectionMode ? 'Done' : 'Select' }}
+      </button>
+      <button
+        v-if="!selectionMode"
+        type="button"
+        class="btn btn--secondary btn--mobile-inset board-mobile-control"
+        aria-label="View archived cards"
+        :disabled="disableArchiveAction"
+        @click="emit('openArchived')"
+      >
+        Archived
+      </button>
+    </div>
+
+    <div v-else-if="showSelectionToggle" class="board-selection-pane">
       <div v-if="selectionMode" class="btn-group board-selection-edit-group">
         <button
           type="button"
@@ -102,8 +178,8 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowRightLeft, ChevronDown, Pencil, Trash2, X } from '@lucide/vue';
-import { computed } from 'vue';
+import { Archive, ArrowRightLeft, ChevronDown, Pencil, Trash2, X } from '@lucide/vue';
+import { computed, useTemplateRef } from 'vue';
 import BoDropdown from '../../shared/components/BoDropdown.vue';
 import BoDropdownItem from '../../shared/components/BoDropdownItem.vue';
 import type { CardType, Slick } from '../../shared/types/boardTypes';
@@ -123,14 +199,18 @@ const props = withDefaults(defineProps<{
   selectionMode?: boolean;
   selectedCount?: number;
   disableBulkEditAction?: boolean;
+  disableArchiveAction?: boolean;
   disableSelectionMenuAction?: boolean;
+  mobileToolbar?: boolean;
   showSelectionToggle?: boolean;
   embedded?: boolean;
 }>(), {
   selectionMode: false,
   selectedCount: 0,
   disableBulkEditAction: false,
+  disableArchiveAction: false,
   disableSelectionMenuAction: false,
+  mobileToolbar: false,
   showSelectionToggle: true,
   embedded: false,
   availableSlicks: () => [],
@@ -146,11 +226,36 @@ const emit = defineEmits<{
   'update:cardTypeFilterStates': [value: TagFilterStateMap];
   'update:pickerOpen': [value: boolean];
   clear: [];
+  clearOptionFilters: [];
   toggleSelectionMode: [];
+  openArchived: [];
+  openArchive: [];
   openBulkEdit: [];
   openBulkDelete: [];
   invertSelection: [];
 }>();
+
+const searchInput = useTemplateRef<HTMLInputElement>('searchInput');
+
+function clearSearch() {
+  emit('update:searchText', '');
+  searchInput.value?.focus();
+}
+
+function toggleMobileSelectionMode() {
+  emit('update:pickerOpen', false);
+  emit('toggleSelectionMode');
+}
+
+function openBulkEditFromMenu(close: () => void) {
+  close();
+  emit('openBulkEdit');
+}
+
+function openArchiveFromMenu(close: () => void) {
+  close();
+  emit('openArchive');
+}
 
 function openBulkDeleteFromMenu(close: () => void) {
   close();
@@ -351,6 +456,82 @@ const hasActiveOptionFilters = computed(() =>
   min-height: var(--bo-board-filter-control-height);
 }
 
+.board-filters--mobile-toolbar {
+  --bo-board-filter-control-height: 2.75rem;
+}
+
+.board-filters--mobile-toolbar .board-search-pane {
+  position: relative;
+  min-width: 0;
+}
+
+.board-filters--mobile-toolbar .board-controls-pane {
+  flex: 0 0 auto;
+}
+
+.board-filters--mobile-toolbar .board-search-field:has(+ .board-mobile-search-clear) input {
+  padding-right: 2.75rem;
+}
+
+.board-filters--mobile-toolbar .board-search-field input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.board-mobile-search-clear {
+  --bo-btn-bg: transparent;
+  --bo-btn-border: transparent;
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  width: 2.75rem;
+}
+
+.board-mobile-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 0 0 auto;
+}
+
+.board-mobile-actions--selecting {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  flex: 1 1 auto;
+}
+
+.board-mobile-actions--selecting > .bo-dropdown {
+  justify-self: start;
+}
+
+.board-mobile-actions--selecting > .board-mobile-control {
+  justify-self: end;
+}
+
+.board-mobile-selection-count {
+  color: var(--bo-selection-accent);
+  font-weight: 600;
+  text-align: center;
+}
+
+.board-mobile-control,
+.board-mobile-actions :deep(.board-mobile-control) {
+  min-height: var(--bo-board-filter-control-height);
+  padding: 0 0.6rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.board-mobile-filter-actions {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.35rem;
+  background: var(--bo-surface-base);
+  border-bottom: 1px solid var(--bo-border-soft);
+}
+
 @media (max-width: 767px) {
   .board-filters:not(.board-filters--embedded) {
     margin-inline: 0;
@@ -401,5 +582,19 @@ const hasActiveOptionFilters = computed(() =>
     display: none;
   }
 
+}
+
+@media (max-width: 360px) {
+  .board-filters--mobile-toolbar,
+  .board-filters--mobile-toolbar .board-main-controls,
+  .board-mobile-actions {
+    gap: 0.25rem;
+  }
+
+  .board-mobile-control,
+  .board-mobile-actions :deep(.board-mobile-control) {
+    padding-inline: 0.4rem;
+    font-size: 0.875rem;
+  }
 }
 </style>

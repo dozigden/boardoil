@@ -91,11 +91,15 @@ export function useBoardCardFilters(
     || excludedCardTypeIds.value.length > 0
   );
 
-  function clearCardFilters() {
-    cardSearchText.value = '';
+  function clearOptionFilters() {
     tagFilterStates.value = {};
     slickFilterStates.value = {};
     cardTypeFilterStates.value = {};
+  }
+
+  function clearCardFilters() {
+    cardSearchText.value = '';
+    clearOptionFilters();
     isTagFilterMenuOpen.value = false;
   }
 
@@ -116,6 +120,7 @@ export function useBoardCardFilters(
     cardFilters,
     filteredColumns,
     hasActiveCardFilters,
+    clearOptionFilters,
     clearCardFilters
   };
 }

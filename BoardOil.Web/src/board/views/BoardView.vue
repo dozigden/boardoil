@@ -4,6 +4,7 @@
       <Teleport defer :to="`#${boardLayoutRegistry.conveyorContentTargetId}`">
         <BoardCardFilters
           embedded
+          :mobile-toolbar="isMobileToolbar"
           :search-text="cardSearchText"
           :available-tag-names="availableTagNames"
           :available-slicks="slicks"
@@ -16,6 +17,7 @@
           :selection-mode="isCardSelectionMode"
           :selected-count="selectedCardCount"
           :disable-bulk-edit-action="isApplyingBulkEdit || selectedCardCount === 0"
+          :disable-archive-action="archiveConveyorDisabled"
           :disable-selection-menu-action="isApplyingBulkEdit"
           @update:search-text="cardSearchText = $event"
           @update:tag-filter-states="tagFilterStates = $event"
@@ -23,7 +25,10 @@
           @update:card-type-filter-states="cardTypeFilterStates = $event"
           @update:picker-open="isTagFilterMenuOpen = $event"
           @clear="clearCardFilters"
+          @clear-option-filters="clearOptionFilters"
           @toggle-selection-mode="toggleCardSelectionMode"
+          @open-archived="openArchivedCards"
+          @open-archive="handleArchiveConveyorClick"
           @open-bulk-edit="openBulkEditDialog"
           @open-bulk-delete="confirmDeleteSelectedCards"
           @invert-selection="invertVisibleSelection"
@@ -71,7 +76,7 @@
 
 <script setup lang="ts">
 import { storeToRefs } from 'pinia';
-import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import BoardArchiveSelectedCardsDialog from '../components/BoardArchiveSelectedCardsDialog.vue';
 import BoardBulkEditSelectedCardsDialog from '../components/BoardBulkEditSelectedCardsDialog.vue';
@@ -89,6 +94,8 @@ import { useBoardLayoutRegistry } from '../../site/layouts/boardLayoutRegistry';
 
 const isBulkEditDialogOpen = ref(false);
 const isApplyingBulkEdit = ref(false);
+const mobileToolbarQuery = window.matchMedia('(max-width: 767px)');
+const isMobileToolbar = ref(mobileToolbarQuery.matches);
 
 const router = useRouter();
 const boardStore = useBoardStore();
@@ -116,6 +123,7 @@ const {
   cardFilters,
   filteredColumns,
   hasActiveCardFilters,
+  clearOptionFilters,
   clearCardFilters
 } = useBoardCardFilters(board, tags, slicks, cardTypes);
 
@@ -145,39 +153,30 @@ const {
   moveSelectedCardsByDropTarget,
   resetSelectionState
 } = useBoardCardSelection(board, archiveCards, bulkMoveCards, openArchivedCards);
-const conveyorRegistration = boardLayoutRegistry.registerConveyor({
-  highlighted: false,
+const conveyorConfig = computed(() => ({
+  highlighted: isCardSelectionMode.value,
   leftLabel: null,
   leftAriaLabel: null,
   leftDisabled: false,
-  rightLabel: archiveConveyorLabel.value,
+  rightLabel: isMobileToolbar.value ? null : archiveConveyorLabel.value,
   rightAriaLabel: archiveConveyorAriaLabel.value,
   rightDisabled: archiveConveyorDisabled.value,
   onLeftClick: null,
   onRightClick: handleArchiveConveyorClick
-});
+}));
+const conveyorRegistration = boardLayoutRegistry.registerConveyor(conveyorConfig.value);
 
-watch(
-  [isCardSelectionMode, archiveConveyorLabel, archiveConveyorAriaLabel, archiveConveyorDisabled],
-  ([highlighted, rightLabel, rightAriaLabel, rightDisabled]) => {
-    conveyorRegistration.update({
-      highlighted,
-      leftLabel: null,
-      leftAriaLabel: null,
-      leftDisabled: false,
-      rightLabel,
-      rightAriaLabel,
-      rightDisabled,
-      onLeftClick: null,
-      onRightClick: handleArchiveConveyorClick
-    });
-  },
-  { immediate: true }
-);
+watch(conveyorConfig, conveyorRegistration.update);
 
 onBeforeUnmount(() => {
+  mobileToolbarQuery.removeEventListener('change', updateMobileToolbar);
   conveyorRegistration.dispose();
 });
+
+function updateMobileToolbar(event: MediaQueryListEvent) {
+  isTagFilterMenuOpen.value = false;
+  isMobileToolbar.value = event.matches;
+}
 
 function toggleCardSelectionMode() {
   boardSurface.value?.resetInteraction();
@@ -271,6 +270,7 @@ async function openCardEditor(cardId: number) {
 }
 
 onMounted(() => {
+  mobileToolbarQuery.addEventListener('change', updateMobileToolbar);
   initializeView();
 });
 

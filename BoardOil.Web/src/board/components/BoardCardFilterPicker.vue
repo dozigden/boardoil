@@ -5,7 +5,11 @@
         <button
           type="button"
           class="btn btn--secondary board-card-filter-toggle"
-          :class="{ 'board-card-filter-toggle--active': hasActiveFilters }"
+          :class="{
+            'board-card-filter-toggle--active': hasActiveFilters,
+            'board-card-filter-toggle--icon-only': iconOnly,
+            'btn--mobile-inset': iconOnly
+          }"
           aria-label="Card filters"
           title="Card filters"
           :aria-controls="menuId"
@@ -13,7 +17,7 @@
           @click="emit('update:open', !open)"
         >
           <Filter :size="14" aria-hidden="true" />
-          <span class="board-card-filter-toggle-label">Filter</span>
+          <span v-if="!iconOnly" class="board-card-filter-toggle-label">Filter</span>
         </button>
 
         <section
@@ -24,6 +28,7 @@
           :style="menuStyle"
           aria-label="Card filter matrix"
         >
+          <slot name="actions" />
           <div class="board-card-filter-menu-content">
             <section
               v-if="availableTagNames.length > 0"
@@ -111,6 +116,7 @@ const props = defineProps<{
   slickFilterStates: TagFilterStateMap;
   cardTypeFilterStates: TagFilterStateMap;
   hasActiveFilters: boolean;
+  iconOnly?: boolean;
   open: boolean;
 }>();
 
@@ -365,5 +371,11 @@ function normaliseName(name: string) {
     width: 100%;
     min-width: 0;
   }
+}
+
+.board-card-filter-toggle--icon-only {
+  min-width: var(--bo-board-filter-control-height, 2.3rem);
+  padding: 0;
+  justify-content: center;
 }
 </style>
