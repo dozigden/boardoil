@@ -42,7 +42,7 @@ test('bulk edits retain combined changes after a backend column rejection and ap
   await expect(column).not.toHaveAttribute('aria-invalid', 'true');
   await apply.click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('checkbox', { name: 'Toggle card selection mode' })).not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'Select', exact: true })).toBeVisible();
   for (const card of [first, second]) {
     expect(await api.getCard(board.id, card.id)).toMatchObject({ boardColumnId: destination.id, tagNames: ['Add me'], slickName: slick.name });
   }
