@@ -77,41 +77,33 @@ internal sealed class McpCardPreview(
     public async Task AddResultMetadataAsync(
         CallToolResult result, int actorUserId, IDictionary<string, JsonElement>? arguments)
     {
-        if (result.IsError is true || result.StructuredContent is not { } card || FindFile() is null)
+        if (result.IsError is true || result.StructuredContent is not { } card || FindFile() is null
+            || arguments is null || !arguments.TryGetValue("boardId", out var board))
         {
             return;
         }
 
-        JsonObject? preview = null;
         try
         {
-            preview = await CreateResultMetadataAsync(actorUserId, arguments, card);
+            var boardId = board.Deserialize<int>(JsonSerializerOptions.Web);
+            var cardId = card.GetProperty("id").GetInt32();
+            result.Meta ??= new JsonObject();
+            // Let clients reuse a preview for repeat reads while keeping board-scoped card numbers distinct.
+            result.Meta["openai/widgetSessionId"] = $"boardoil-{boardId}-{cardId}";
+            if (httpContextAccessor.HttpContext?.Request is { } request)
+            {
+                result.Meta[PreviewKey] = await CreateResultMetadataAsync(request, actorUserId, boardId, cardId, card);
+            }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogWarning(exception, "Could not prepare the MCP card preview.");
         }
-
-        result.Meta ??= new JsonObject();
-        // Codex can replace an earlier preview with a later result that reuses its widget session.
-        result.Meta["openai/widgetSessionId"] = Guid.NewGuid().ToString("N");
-        if (preview is not null)
-        {
-            result.Meta[PreviewKey] = preview;
-        }
     }
 
-    private async Task<JsonObject?> CreateResultMetadataAsync(
-        int actorUserId, IDictionary<string, JsonElement>? arguments, JsonElement card)
+    private async Task<JsonObject> CreateResultMetadataAsync(
+        HttpRequest request, int actorUserId, int boardId, int cardId, JsonElement card)
     {
-        var request = httpContextAccessor.HttpContext?.Request;
-        if (request is null || arguments is null || !arguments.TryGetValue("boardId", out var board))
-        {
-            return null;
-        }
-
-        var boardId = board.Deserialize<int>(JsonSerializerOptions.Web);
-        var cardId = card.GetProperty("id").GetInt32();
         var cardTypeId = card.GetProperty("cardTypeId").GetInt32();
         var cardRoute = card.TryGetProperty("archivedAtUtc", out _) ? "archived" : "card";
         var cardUrl = await urls.ResolveAsync(request, $"/boards/{boardId}/{cardRoute}/{cardId}");

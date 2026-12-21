@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using BoardOil.Api.Tests.Infrastructure;
+using BoardOil.Contracts.Board;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
@@ -77,7 +78,7 @@ public sealed class McpCardPreviewIntegrationTests : McpIntegrationTestBase
     }
 
     [Fact]
-    public async Task CardGet_ShouldReturnAnIndependentWidgetSessionForEachPreview()
+    public async Task CardGet_ShouldReuseWidgetSessionOnlyForTheSameBoardAndCard()
     {
         var directory = Directory.CreateTempSubdirectory("boardoil-mcp-test-");
         try
@@ -92,21 +93,31 @@ public sealed class McpCardPreviewIntegrationTests : McpIntegrationTestBase
             var columnId = await CreateColumnAsync(client);
             var firstId = await CreateCardAsync(client, token, columnId, "First preview card");
             var secondId = await CreateCardAsync(client, token, columnId, "Second preview card");
+            using var otherBoard = await client.PostAsJsonAsync("/api/boards", new CreateBoardRequest("Other board"));
+            otherBoard.EnsureSuccessStatusCode();
+            var otherBoardId = (await otherBoard.Content.ReadFromJsonAsync<ApiEnvelope<BoardDto>>())!.Data!.Id;
+            var otherColumnId = await CreateColumnAsync(client, otherBoardId);
+            var otherId = await CreateCardAsync(client, token, otherColumnId, "Other board card", otherBoardId);
             var firstArgs = new { name = "card_get", arguments = new { boardId = 1, id = firstId } };
             var secondArgs = new { name = "card_get", arguments = new { boardId = 1, id = secondId } };
             var repeatedArgs = new { name = "card_get", arguments = new { boardId = "1", id = firstId } };
+            var otherArgs = new { name = "card_get", arguments = new { boardId = otherBoardId, id = otherId } };
 
             using var first = await McpRequestAsync(client, token, "tools/call", firstArgs);
             using var second = await McpRequestAsync(client, token, "tools/call", secondArgs);
             using var repeated = await McpRequestAsync(client, token, "tools/call", repeatedArgs);
+            using var other = await McpRequestAsync(client, token, "tools/call", otherArgs);
 
             var firstSession = GetWidgetSession(first);
             var secondSession = GetWidgetSession(second);
-            var repeatedSession = GetWidgetSession(repeated);
+            var otherSession = GetWidgetSession(other);
+            Assert.Equal(firstId, otherId);
             Assert.False(string.IsNullOrWhiteSpace(firstSession));
             Assert.False(string.IsNullOrWhiteSpace(secondSession));
-            Assert.False(string.IsNullOrWhiteSpace(repeatedSession));
-            Assert.Equal(3, new HashSet<string?> { firstSession, secondSession, repeatedSession }.Count);
+            Assert.False(string.IsNullOrWhiteSpace(otherSession));
+            Assert.Equal(firstSession, GetWidgetSession(repeated));
+            Assert.NotEqual(firstSession, secondSession);
+            Assert.NotEqual(firstSession, otherSession);
             var repeatedPreview = repeated.RootElement.GetProperty("result").GetProperty("_meta").GetProperty(PreviewKey);
             Assert.EndsWith($"/boards/1/card/{firstId}", repeatedPreview.GetProperty("cardUrl").GetString(), StringComparison.Ordinal);
         }
@@ -119,17 +130,17 @@ public sealed class McpCardPreviewIntegrationTests : McpIntegrationTestBase
     private static string? GetWidgetSession(JsonDocument response) =>
         response.RootElement.GetProperty("result").GetProperty("_meta").GetProperty(WidgetSessionKey).GetString();
 
-    private static async Task<int> CreateColumnAsync(HttpClient client)
+    private static async Task<int> CreateColumnAsync(HttpClient client, int boardId = 1)
     {
-        using var column = await client.PostAsJsonAsync("/api/boards/1/columns", new { title = "Todo" });
+        using var column = await client.PostAsJsonAsync($"/api/boards/{boardId}/columns", new { title = "Todo" });
         column.EnsureSuccessStatusCode();
         return (await column.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetProperty("id").GetInt32();
     }
 
-    private static async Task<int> CreateCardAsync(HttpClient client, string token, int columnId, string title)
+    private static async Task<int> CreateCardAsync(HttpClient client, string token, int columnId, string title, int boardId = 1)
     {
         using var created = await McpRequestAsync(client, token, "tools/call",
-            new { name = "card_create", arguments = new { boardId = 1, columnId, title, description = "- [x] Done\n- [ ] Open" } });
+            new { name = "card_create", arguments = new { boardId, columnId, title, description = "- [x] Done\n- [ ] Open" } });
         return created.RootElement.GetProperty("result").GetProperty("structuredContent").GetProperty("id").GetInt32();
     }
 
