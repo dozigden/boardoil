@@ -18,7 +18,7 @@ COPY BoardOil.Ef/ BoardOil.Ef/
 COPY BoardOil.Mcp.Contracts/ BoardOil.Mcp.Contracts/
 RUN dotnet restore BoardOil.Api/BoardOil.Api.csproj --locked-mode
 
-FROM node:24.22.1-bookworm-slim AS frontend-build
+FROM node:24.24.0-bookworm-slim AS frontend-build
 COPY scripts/refresh-container-trust.sh /usr/local/bin/refresh-container-trust
 RUN sh /usr/local/bin/refresh-container-trust
 ARG BO_VERSION
