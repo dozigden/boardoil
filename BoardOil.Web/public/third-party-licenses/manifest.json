@@ -1,5 +1,5 @@
 {
-  "generatedAtUtc": "2026-12-17T19:20:20.959Z",
+  "generatedAtUtc": "2027-01-01T09:58:24.106Z",
   "packageSource": "resolved npm production dependency graph + bundled assets + NuGet packages from BoardOil.Api/packages.lock.json",
   "copiedLicences": [
     {
@@ -1211,7 +1211,7 @@
     {
       "ecosystem": "npm",
       "packageName": "ws",
-      "version": "7.5.14",
+      "version": "7.5.16",
       "declaredLicence": "MIT",
       "sourceType": "package",
       "sourceFile": "node_modules/ws/LICENSE",
