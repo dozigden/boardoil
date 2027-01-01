@@ -1,5 +1,5 @@
 {
-  "generatedAtUtc": "2027-01-01T09:58:24.106Z",
+  "generatedAtUtc": "2027-01-01T10:00:40.157Z",
   "packageSource": "resolved npm production dependency graph + bundled assets + NuGet packages from BoardOil.Api/packages.lock.json",
   "copiedLicences": [
     {
@@ -1229,11 +1229,11 @@
     {
       "ecosystem": "nuget",
       "packageName": "Microsoft.AspNetCore.Authentication.JwtBearer",
-      "version": "10.0.12",
+      "version": "10.0.16",
       "declaredLicence": "MIT",
       "sourceType": "nuget-license-expression",
-      "sourceFile": "~/.nuget/packages/microsoft.aspnetcore.authentication.jwtbearer/10.0.12/microsoft.aspnetcore.authentication.jwtbearer.nuspec",
-      "outputFile": "compliance/third-party-licenses/nuget-microsoft.aspnetcore.authentication.jwtbearer-10.0.12.txt"
+      "sourceFile": "~/.nuget/packages/microsoft.aspnetcore.authentication.jwtbearer/10.0.16/microsoft.aspnetcore.authentication.jwtbearer.nuspec",
+      "outputFile": "compliance/third-party-licenses/nuget-microsoft.aspnetcore.authentication.jwtbearer-10.0.16.txt"
     },
     {
       "ecosystem": "nuget",
@@ -1301,65 +1301,65 @@
     {
       "ecosystem": "nuget",
       "packageName": "Microsoft.Data.Sqlite.Core",
-      "version": "10.0.12",
+      "version": "10.0.16",
       "declaredLicence": "MIT",
       "sourceType": "nuget-license-expression",
-      "sourceFile": "~/.nuget/packages/microsoft.data.sqlite.core/10.0.12/microsoft.data.sqlite.core.nuspec",
-      "outputFile": "compliance/third-party-licenses/nuget-microsoft.data.sqlite.core-10.0.12.txt"
+      "sourceFile": "~/.nuget/packages/microsoft.data.sqlite.core/10.0.16/microsoft.data.sqlite.core.nuspec",
+      "outputFile": "compliance/third-party-licenses/nuget-microsoft.data.sqlite.core-10.0.16.txt"
     },
     {
       "ecosystem": "nuget",
       "packageName": "Microsoft.EntityFrameworkCore",
-      "version": "10.0.12",
+      "version": "10.0.16",
       "declaredLicence": "MIT",
       "sourceType": "nuget-license-expression",
-      "sourceFile": "~/.nuget/packages/microsoft.entityframeworkcore/10.0.12/microsoft.entityframeworkcore.nuspec",
-      "outputFile": "compliance/third-party-licenses/nuget-microsoft.entityframeworkcore-10.0.12.txt"
+      "sourceFile": "~/.nuget/packages/microsoft.entityframeworkcore/10.0.16/microsoft.entityframeworkcore.nuspec",
+      "outputFile": "compliance/third-party-licenses/nuget-microsoft.entityframeworkcore-10.0.16.txt"
     },
     {
       "ecosystem": "nuget",
       "packageName": "Microsoft.EntityFrameworkCore.Abstractions",
-      "version": "10.0.12",
+      "version": "10.0.16",
       "declaredLicence": "MIT",
       "sourceType": "nuget-license-expression",
-      "sourceFile": "~/.nuget/packages/microsoft.entityframeworkcore.abstractions/10.0.12/microsoft.entityframeworkcore.abstractions.nuspec",
-      "outputFile": "compliance/third-party-licenses/nuget-microsoft.entityframeworkcore.abstractions-10.0.12.txt"
+      "sourceFile": "~/.nuget/packages/microsoft.entityframeworkcore.abstractions/10.0.16/microsoft.entityframeworkcore.abstractions.nuspec",
+      "outputFile": "compliance/third-party-licenses/nuget-microsoft.entityframeworkcore.abstractions-10.0.16.txt"
     },
     {
       "ecosystem": "nuget",
       "packageName": "Microsoft.EntityFrameworkCore.Analyzers",
-      "version": "10.0.12",
+      "version": "10.0.16",
       "declaredLicence": "MIT",
       "sourceType": "nuget-license-expression",
-      "sourceFile": "~/.nuget/packages/microsoft.entityframeworkcore.analyzers/10.0.12/microsoft.entityframeworkcore.analyzers.nuspec",
-      "outputFile": "compliance/third-party-licenses/nuget-microsoft.entityframeworkcore.analyzers-10.0.12.txt"
+      "sourceFile": "~/.nuget/packages/microsoft.entityframeworkcore.analyzers/10.0.16/microsoft.entityframeworkcore.analyzers.nuspec",
+      "outputFile": "compliance/third-party-licenses/nuget-microsoft.entityframeworkcore.analyzers-10.0.16.txt"
     },
     {
       "ecosystem": "nuget",
       "packageName": "Microsoft.EntityFrameworkCore.Relational",
-      "version": "10.0.12",
+      "version": "10.0.16",
       "declaredLicence": "MIT",
       "sourceType": "nuget-license-expression",
-      "sourceFile": "~/.nuget/packages/microsoft.entityframeworkcore.relational/10.0.12/microsoft.entityframeworkcore.relational.nuspec",
-      "outputFile": "compliance/third-party-licenses/nuget-microsoft.entityframeworkcore.relational-10.0.12.txt"
+      "sourceFile": "~/.nuget/packages/microsoft.entityframeworkcore.relational/10.0.16/microsoft.entityframeworkcore.relational.nuspec",
+      "outputFile": "compliance/third-party-licenses/nuget-microsoft.entityframeworkcore.relational-10.0.16.txt"
     },
     {
       "ecosystem": "nuget",
       "packageName": "Microsoft.EntityFrameworkCore.Sqlite",
-      "version": "10.0.12",
+      "version": "10.0.16",
       "declaredLicence": "MIT",
       "sourceType": "nuget-license-expression",
-      "sourceFile": "~/.nuget/packages/microsoft.entityframeworkcore.sqlite/10.0.12/microsoft.entityframeworkcore.sqlite.nuspec",
-      "outputFile": "compliance/third-party-licenses/nuget-microsoft.entityframeworkcore.sqlite-10.0.12.txt"
+      "sourceFile": "~/.nuget/packages/microsoft.entityframeworkcore.sqlite/10.0.16/microsoft.entityframeworkcore.sqlite.nuspec",
+      "outputFile": "compliance/third-party-licenses/nuget-microsoft.entityframeworkcore.sqlite-10.0.16.txt"
     },
     {
       "ecosystem": "nuget",
       "packageName": "Microsoft.EntityFrameworkCore.Sqlite.Core",
-      "version": "10.0.12",
+      "version": "10.0.16",
       "declaredLicence": "MIT",
       "sourceType": "nuget-license-expression",
-      "sourceFile": "~/.nuget/packages/microsoft.entityframeworkcore.sqlite.core/10.0.12/microsoft.entityframeworkcore.sqlite.core.nuspec",
-      "outputFile": "compliance/third-party-licenses/nuget-microsoft.entityframeworkcore.sqlite.core-10.0.12.txt"
+      "sourceFile": "~/.nuget/packages/microsoft.entityframeworkcore.sqlite.core/10.0.16/microsoft.entityframeworkcore.sqlite.core.nuspec",
+      "outputFile": "compliance/third-party-licenses/nuget-microsoft.entityframeworkcore.sqlite.core-10.0.16.txt"
     },
     {
       "ecosystem": "nuget",
@@ -1373,11 +1373,11 @@
     {
       "ecosystem": "nuget",
       "packageName": "Microsoft.Extensions.DependencyModel",
-      "version": "10.0.12",
+      "version": "10.0.16",
       "declaredLicence": "MIT",
       "sourceType": "nuget-license-expression",
-      "sourceFile": "~/.nuget/packages/microsoft.extensions.dependencymodel/10.0.12/microsoft.extensions.dependencymodel.nuspec",
-      "outputFile": "compliance/third-party-licenses/nuget-microsoft.extensions.dependencymodel-10.0.12.txt"
+      "sourceFile": "~/.nuget/packages/microsoft.extensions.dependencymodel/10.0.16/microsoft.extensions.dependencymodel.nuspec",
+      "outputFile": "compliance/third-party-licenses/nuget-microsoft.extensions.dependencymodel-10.0.16.txt"
     },
     {
       "ecosystem": "nuget",
@@ -1409,11 +1409,11 @@
     {
       "ecosystem": "nuget",
       "packageName": "Microsoft.IdentityModel.Protocols",
-      "version": "8.19.2",
+      "version": "8.23.0",
       "declaredLicence": "MIT",
       "sourceType": "nuget-license-expression",
-      "sourceFile": "~/.nuget/packages/microsoft.identitymodel.protocols/8.19.2/microsoft.identitymodel.protocols.nuspec",
-      "outputFile": "compliance/third-party-licenses/nuget-microsoft.identitymodel.protocols-8.19.2.txt"
+      "sourceFile": "~/.nuget/packages/microsoft.identitymodel.protocols/8.23.0/microsoft.identitymodel.protocols.nuspec",
+      "outputFile": "compliance/third-party-licenses/nuget-microsoft.identitymodel.protocols-8.23.0.txt"
     },
     {
       "ecosystem": "nuget",
@@ -1499,83 +1499,83 @@
     {
       "ecosystem": "nuget",
       "packageName": "OpenIddict.Abstractions",
-      "version": "7.7.1",
+      "version": "7.10.1",
       "declaredLicence": "Apache-2.0",
       "sourceType": "nuget-license-expression",
-      "sourceFile": "~/.nuget/packages/openiddict.abstractions/7.7.1/openiddict.abstractions.nuspec",
-      "outputFile": "compliance/third-party-licenses/nuget-openiddict.abstractions-7.7.1.txt"
+      "sourceFile": "~/.nuget/packages/openiddict.abstractions/7.10.1/openiddict.abstractions.nuspec",
+      "outputFile": "compliance/third-party-licenses/nuget-openiddict.abstractions-7.10.1.txt"
     },
     {
       "ecosystem": "nuget",
       "packageName": "OpenIddict.Core",
-      "version": "7.7.1",
+      "version": "7.10.1",
       "declaredLicence": "Apache-2.0",
       "sourceType": "nuget-license-expression",
-      "sourceFile": "~/.nuget/packages/openiddict.core/7.7.1/openiddict.core.nuspec",
-      "outputFile": "compliance/third-party-licenses/nuget-openiddict.core-7.7.1.txt"
+      "sourceFile": "~/.nuget/packages/openiddict.core/7.10.1/openiddict.core.nuspec",
+      "outputFile": "compliance/third-party-licenses/nuget-openiddict.core-7.10.1.txt"
     },
     {
       "ecosystem": "nuget",
       "packageName": "OpenIddict.EntityFrameworkCore",
-      "version": "7.7.1",
+      "version": "7.10.1",
       "declaredLicence": "Apache-2.0",
       "sourceType": "nuget-license-expression",
-      "sourceFile": "~/.nuget/packages/openiddict.entityframeworkcore/7.7.1/openiddict.entityframeworkcore.nuspec",
-      "outputFile": "compliance/third-party-licenses/nuget-openiddict.entityframeworkcore-7.7.1.txt"
+      "sourceFile": "~/.nuget/packages/openiddict.entityframeworkcore/7.10.1/openiddict.entityframeworkcore.nuspec",
+      "outputFile": "compliance/third-party-licenses/nuget-openiddict.entityframeworkcore-7.10.1.txt"
     },
     {
       "ecosystem": "nuget",
       "packageName": "OpenIddict.EntityFrameworkCore.Models",
-      "version": "7.7.1",
+      "version": "7.10.1",
       "declaredLicence": "Apache-2.0",
       "sourceType": "nuget-license-expression",
-      "sourceFile": "~/.nuget/packages/openiddict.entityframeworkcore.models/7.7.1/openiddict.entityframeworkcore.models.nuspec",
-      "outputFile": "compliance/third-party-licenses/nuget-openiddict.entityframeworkcore.models-7.7.1.txt"
+      "sourceFile": "~/.nuget/packages/openiddict.entityframeworkcore.models/7.10.1/openiddict.entityframeworkcore.models.nuspec",
+      "outputFile": "compliance/third-party-licenses/nuget-openiddict.entityframeworkcore.models-7.10.1.txt"
     },
     {
       "ecosystem": "nuget",
       "packageName": "OpenIddict.Server",
-      "version": "7.7.1",
+      "version": "7.10.1",
       "declaredLicence": "Apache-2.0",
       "sourceType": "nuget-license-expression",
-      "sourceFile": "~/.nuget/packages/openiddict.server/7.7.1/openiddict.server.nuspec",
-      "outputFile": "compliance/third-party-licenses/nuget-openiddict.server-7.7.1.txt"
+      "sourceFile": "~/.nuget/packages/openiddict.server/7.10.1/openiddict.server.nuspec",
+      "outputFile": "compliance/third-party-licenses/nuget-openiddict.server-7.10.1.txt"
     },
     {
       "ecosystem": "nuget",
       "packageName": "OpenIddict.Server.AspNetCore",
-      "version": "7.7.1",
+      "version": "7.10.1",
       "declaredLicence": "Apache-2.0",
       "sourceType": "nuget-license-expression",
-      "sourceFile": "~/.nuget/packages/openiddict.server.aspnetcore/7.7.1/openiddict.server.aspnetcore.nuspec",
-      "outputFile": "compliance/third-party-licenses/nuget-openiddict.server.aspnetcore-7.7.1.txt"
+      "sourceFile": "~/.nuget/packages/openiddict.server.aspnetcore/7.10.1/openiddict.server.aspnetcore.nuspec",
+      "outputFile": "compliance/third-party-licenses/nuget-openiddict.server.aspnetcore-7.10.1.txt"
     },
     {
       "ecosystem": "nuget",
       "packageName": "OpenIddict.Validation",
-      "version": "7.7.1",
+      "version": "7.10.1",
       "declaredLicence": "Apache-2.0",
       "sourceType": "nuget-license-expression",
-      "sourceFile": "~/.nuget/packages/openiddict.validation/7.7.1/openiddict.validation.nuspec",
-      "outputFile": "compliance/third-party-licenses/nuget-openiddict.validation-7.7.1.txt"
+      "sourceFile": "~/.nuget/packages/openiddict.validation/7.10.1/openiddict.validation.nuspec",
+      "outputFile": "compliance/third-party-licenses/nuget-openiddict.validation-7.10.1.txt"
     },
     {
       "ecosystem": "nuget",
       "packageName": "OpenIddict.Validation.AspNetCore",
-      "version": "7.7.1",
+      "version": "7.10.1",
       "declaredLicence": "Apache-2.0",
       "sourceType": "nuget-license-expression",
-      "sourceFile": "~/.nuget/packages/openiddict.validation.aspnetcore/7.7.1/openiddict.validation.aspnetcore.nuspec",
-      "outputFile": "compliance/third-party-licenses/nuget-openiddict.validation.aspnetcore-7.7.1.txt"
+      "sourceFile": "~/.nuget/packages/openiddict.validation.aspnetcore/7.10.1/openiddict.validation.aspnetcore.nuspec",
+      "outputFile": "compliance/third-party-licenses/nuget-openiddict.validation.aspnetcore-7.10.1.txt"
     },
     {
       "ecosystem": "nuget",
       "packageName": "OpenIddict.Validation.ServerIntegration",
-      "version": "7.7.1",
+      "version": "7.10.1",
       "declaredLicence": "Apache-2.0",
       "sourceType": "nuget-license-expression",
-      "sourceFile": "~/.nuget/packages/openiddict.validation.serverintegration/7.7.1/openiddict.validation.serverintegration.nuspec",
-      "outputFile": "compliance/third-party-licenses/nuget-openiddict.validation.serverintegration-7.7.1.txt"
+      "sourceFile": "~/.nuget/packages/openiddict.validation.serverintegration/7.10.1/openiddict.validation.serverintegration.nuspec",
+      "outputFile": "compliance/third-party-licenses/nuget-openiddict.validation.serverintegration-7.10.1.txt"
     },
     {
       "ecosystem": "nuget",

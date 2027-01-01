@@ -1,5 +1,5 @@
-NuGet Package: Microsoft.IdentityModel.Protocols
-Version: 8.19.2
+NuGet Package: Microsoft.EntityFrameworkCore.Sqlite
+Version: 10.0.16
 Declared Licence Expression: MIT
 Licence Reference: https://licenses.nuget.org/MIT
 Copyright: © Microsoft Corporation. All rights reserved.

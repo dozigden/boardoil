@@ -606,7 +606,7 @@ public sealed class OAuthAuthorizationFlowIntegrationTests : AuthAuthorisationIn
     }
 
     [Fact]
-    public async Task RefreshToken_WhenUsedConcurrently_ShouldReturnUsableReplacements()
+    public async Task RefreshToken_WhenUsedConcurrently_ShouldKeepIssuedReplacementsUsable()
     {
         // Arrange
         var client = CreateOAuthClient();
@@ -624,17 +624,24 @@ public sealed class OAuthAuthorizationFlowIntegrationTests : AuthAuthorisationIn
         var concurrentRefreshes = await Task.WhenAll(
             RefreshAsync(client, scenario, exchange.RefreshToken!),
             RefreshAsync(client, scenario, exchange.RefreshToken!));
+        var replacements = concurrentRefreshes
+            .Where(response => response.StatusCode == HttpStatusCode.OK)
+            .ToArray();
         var followUpRefreshes = await Task.WhenAll(
-            concurrentRefreshes.Select(response =>
-                RefreshAsync(client, scenario, response.RefreshToken!)));
+            replacements.Select(response => RefreshAsync(client, scenario, response.RefreshToken!)));
 
         // Assert
+        // OpenIddict rejects a losing concurrent redemption, but permits reuse within the leeway.
+        Assert.NotEmpty(replacements);
+        Assert.All(replacements, response => Assert.False(string.IsNullOrWhiteSpace(response.RefreshToken)));
         Assert.All(
-            concurrentRefreshes,
+            concurrentRefreshes.Except(replacements),
             response =>
             {
-                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-                Assert.False(string.IsNullOrWhiteSpace(response.RefreshToken));
+                Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+                Assert.Equal(Errors.InvalidGrant, response.Error);
+                Assert.Null(response.AccessToken);
+                Assert.Null(response.RefreshToken);
             });
         Assert.All(
             followUpRefreshes,
@@ -668,6 +675,9 @@ public sealed class OAuthAuthorizationFlowIntegrationTests : AuthAuthorisationIn
         Assert.Equal(Errors.InvalidGrant, replay.Error);
         Assert.Equal(HttpStatusCode.BadRequest, refreshAfterReplay.StatusCode);
         Assert.Equal(Errors.InvalidGrant, refreshAfterReplay.Error);
+
+        await AssertAuthorizationRevokedAsync();
+        await AssertActiveConnectionsAsync(client);
     }
 
     [Fact]
@@ -806,6 +816,42 @@ public sealed class OAuthAuthorizationFlowIntegrationTests : AuthAuthorisationIn
         Assert.Equal(Errors.InvalidGrant, replay.Error);
         Assert.Equal(HttpStatusCode.BadRequest, refreshAfterReplay.StatusCode);
         Assert.Equal(Errors.InvalidGrant, refreshAfterReplay.Error);
+
+        await AssertAuthorizationRevokedAsync();
+        await AssertActiveConnectionsAsync(client);
+    }
+
+    [Fact]
+    public async Task Reauthorization_AfterCodeReplay_ShouldRestoreOnlyTheReplacementAndKeepIndependentConnections()
+    {
+        // Arrange
+        var client = CreateOAuthClient();
+        var scenario = await CreateScenarioAsync(client, [MachinePatScopes.McpRead]);
+        await RegisterInitialAdminAsync(client);
+        var request = CreateAuthorizationRequest(scenario, MachinePatScopes.McpRead);
+        var code = await ApproveAsync(client, scenario, request);
+        var exchange = await ExchangeCodeAsync(client, scenario, request, code);
+        Assert.Equal(HttpStatusCode.OK, exchange.StatusCode);
+
+        var independent = scenario with { ConnectionName = "Second installation" };
+        var independentRequest = CreateAuthorizationRequest(independent, MachinePatScopes.McpRead);
+        var independentCode = await ApproveAsync(client, independent, independentRequest);
+        var independentExchange = await ExchangeCodeAsync(client, independent, independentRequest, independentCode);
+        Assert.Equal(HttpStatusCode.OK, independentExchange.StatusCode);
+
+        var replay = await ExchangeCodeAsync(client, scenario, request, code);
+        Assert.Equal(Errors.InvalidGrant, replay.Error);
+        await AssertActiveConnectionsAsync(client, independent.ConnectionName);
+
+        // Act
+        var replacementRequest = CreateAuthorizationRequest(scenario, MachinePatScopes.McpRead);
+        var approval = await SubmitDecisionAsync(client, scenario, replacementRequest, "approve", replaceExisting: true);
+        var replacementCode = ParseQuery(approval.Headers.Location!.Query, "code");
+        var replacement = await ExchangeCodeAsync(client, scenario, replacementRequest, replacementCode);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, replacement.StatusCode);
+        await AssertActiveConnectionsAsync(client, scenario.ConnectionName, independent.ConnectionName);
     }
 
     [Fact]
@@ -1988,6 +2034,26 @@ public sealed class OAuthAuthorizationFlowIntegrationTests : AuthAuthorisationIn
         return await client.PostAsync(
             "/connect/authorize",
             new FormUrlEncodedContent(form));
+    }
+
+    private static async Task AssertActiveConnectionsAsync(HttpClient client, params string[] expectedNames)
+    {
+        foreach (var path in new[] { "/api/oauth-connections", "/api/system/oauth-connections" })
+        {
+            var response = await client.GetAsync(path);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<IReadOnlyList<OAuthConnectionDto>>>();
+            Assert.NotNull(envelope?.Data);
+            Assert.Equal(expectedNames, envelope.Data.Select(connection => connection.Name));
+        }
+    }
+
+    private async Task AssertAuthorizationRevokedAsync()
+    {
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var manager = scope.ServiceProvider.GetRequiredService<IOpenIddictAuthorizationManager>();
+        var authorization = await manager.ListAsync().SingleAsync();
+        Assert.True(await manager.HasStatusAsync(authorization, Statuses.Revoked));
     }
 
     private static async Task<TokenResponse> ExchangeCodeAsync(

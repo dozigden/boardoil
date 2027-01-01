@@ -1,8 +1,9 @@
-using System.Linq.Expressions;
 using BoardOil.Abstractions.DataAccess;
 using BoardOil.Data.Abstractions.Entities;
 using BoardOil.Data.Abstractions.OAuth;
 using Microsoft.EntityFrameworkCore;
+using OpenIddict.Abstractions;
+using OpenIddict.EntityFrameworkCore.Models;
 
 namespace BoardOil.Ef.Repositories;
 
@@ -10,16 +11,14 @@ public sealed class OAuthConnectionRepository(IAmbientDbContextLocator ambientDb
     : RepositoryBase<EntityOAuthConnection>(ambientDbContextLocator), IOAuthConnectionRepository
 {
     public async Task<IReadOnlyList<EntityOAuthConnection>> GetAllActiveAsync() =>
-        await WithActiveGrant()
-            .Where(IsActiveConnection())
+        await ActiveConnections()
             .OrderBy(x => x.User.UserName)
             .ThenBy(x => x.Name)
             .ToListAsync();
 
     public async Task<IReadOnlyList<EntityOAuthConnection>> GetActiveForUserAsync(int userId) =>
-        await WithActiveGrant()
+        await ActiveConnections()
             .Where(x => x.UserId == userId)
-            .Where(IsActiveConnection())
             .OrderBy(x => x.Name)
             .ToListAsync();
 
@@ -52,9 +51,13 @@ public sealed class OAuthConnectionRepository(IAmbientDbContextLocator ambientDb
             .Include(x => x.User)
             .Include(x => x.ActiveGrant);
 
-    private static Expression<Func<EntityOAuthConnection, bool>> IsActiveConnection() =>
-        connection => connection.RevokedAtUtc == null
-            && connection.ActiveGrantId != null
-            && connection.ActiveGrant != null
-            && connection.ActiveGrant.RevokedAtUtc == null;
+    private IQueryable<EntityOAuthConnection> ActiveConnections() =>
+        WithActiveGrant()
+            .Where(connection => connection.RevokedAtUtc == null
+                && connection.ActiveGrantId != null
+                && connection.ActiveGrant != null
+                && connection.ActiveGrant.RevokedAtUtc == null
+                && DbContext.Set<OpenIddictEntityFrameworkCoreAuthorization>().Any(authorization =>
+                    authorization.Id == connection.ActiveGrant.OpenIddictAuthorizationId
+                    && authorization.Status == OpenIddictConstants.Statuses.Valid));
 }

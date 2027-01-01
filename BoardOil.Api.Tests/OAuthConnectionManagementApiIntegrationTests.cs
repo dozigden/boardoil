@@ -7,6 +7,8 @@ using BoardOil.Data.Abstractions.Entities;
 using BoardOil.Ef;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using OpenIddict.Abstractions;
+using OpenIddict.EntityFrameworkCore.Models;
 using Xunit;
 
 namespace BoardOil.Api.Tests;
@@ -135,6 +137,11 @@ public sealed class OAuthConnectionManagementApiIntegrationTests
             ApprovedScopesCsv = "mcp:read,mcp:write",
             ApprovedAtUtc = DateTime.UtcNow,
         };
+        dbContext.Set<OpenIddictEntityFrameworkCoreAuthorization>().Add(new()
+        {
+            Id = authorizationId,
+            Status = OpenIddictConstants.Statuses.Valid,
+        });
         connection.Grants.Add(grant);
         dbContext.OAuthConnections.Add(connection);
         await dbContext.SaveChangesAsync();
